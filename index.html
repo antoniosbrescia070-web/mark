@@ -1,0 +1,1891 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
+<title>MARK — Go-kart</title>
+<style>
+:root{
+  --gold:#ffb300; --orange:#ff7a00; --cyan:#00e5ff; --azure:#38b6ff;
+  --ink:#eaf6ff; --dim:#8fb4c7; --faint:#5b7d8f; --amber:#ffc247; --red:#ff6a55;
+  --cut:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:#000;color:var(--ink);font-family:system-ui,sans-serif;
+  overflow:hidden;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+
+#fx{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.bg-grid{position:absolute;inset:0;z-index:0;
+  background:
+    radial-gradient(60% 90% at 18% 50%,rgba(255,140,0,.10),transparent 60%),
+    radial-gradient(60% 90% at 84% 50%,rgba(0,200,255,.10),transparent 60%),
+    radial-gradient(120% 120% at 50% 50%,transparent 55%,rgba(0,0,0,.75) 100%),
+    linear-gradient(rgba(0,229,255,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,229,255,.045) 1px,transparent 1px);
+  background-size:auto,auto,auto,calc(var(--u)*4) calc(var(--u)*4),calc(var(--u)*4) calc(var(--u)*4);
+}
+.scan{position:absolute;inset:0;z-index:40;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.016) 0 1px,transparent 1px 3px);}
+.screen{position:absolute;inset:0;z-index:2;padding:calc(var(--u)*2) calc(var(--u)*2.6);
+  opacity:0;visibility:hidden}
+.screen.active{opacity:1;visibility:visible;animation:screenIn .38s ease both}
+@keyframes screenIn{from{opacity:0;transform:scale(.994)}to{opacity:1;transform:none}}
+
+/* ---------- Tipografia / elementi comuni ---------- */
+.orb-font{font-family:Arial,Roboto,sans-serif}
+.mono{font-family:ui-monospace,"Roboto Mono",monospace}
+.lbl{font-size:calc(var(--u)*1.02);font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:var(--dim)}
+.lbl.gold{color:var(--gold)} .lbl.cyan{color:var(--cyan)}
+.big{font-family:Arial,Roboto,sans-serif;font-weight:800;line-height:1;color:#fff;
+  text-shadow:0 0 18px rgba(0,229,255,.45)}
+.big.gold{text-shadow:0 0 18px rgba(255,170,0,.5)}
+.unit{font-size:.32em;font-weight:700;color:var(--dim);letter-spacing:.14em;margin-left:.35em}
+.ref-tag{position:absolute;top:calc(var(--u)*1.5);left:calc(var(--u)*2.6);z-index:5;font-family:ui-monospace,"Roboto Mono",monospace;
+  font-size:calc(var(--u)*.95);letter-spacing:.28em;color:rgba(143,180,199,.75)}
+.ref-tag b{color:var(--gold);font-weight:400}
+.badge{display:inline-flex;align-items:center;gap:.5em;padding:.34em .9em;white-space:nowrap;flex:none;
+  border:1px solid rgba(255,179,0,.55);color:var(--amber);background:rgba(255,150,0,.08);
+  font-size:calc(var(--u)*.92);font-weight:700;letter-spacing:.3em;text-transform:uppercase;
+  clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.badge.cyan{border-color:rgba(0,229,255,.5);color:var(--cyan);background:rgba(0,229,255,.07)}
+.dot{width:calc(var(--u)*.62);height:calc(var(--u)*.62);min-width:6px;min-height:6px;border-radius:50%;flex:none}
+.dot.ok{background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.dot.warn{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.dot.off{background:var(--red);box-shadow:0 0 8px rgba(255,106,85,.8)}
+.dot.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* pannello olografico con angoli tagliati */
+.panel{clip-path:var(--cut);padding:1px;
+  background:linear-gradient(135deg,rgba(0,229,255,.55),rgba(0,229,255,.14) 40%,rgba(255,170,0,.4))}
+.panel.gold{background:linear-gradient(135deg,rgba(255,179,0,.6),rgba(255,140,0,.15) 45%,rgba(0,229,255,.35))}
+.panel>.in{clip-path:var(--cut);height:100%;
+  background:linear-gradient(165deg,rgba(9,22,32,.92),rgba(3,8,13,.95));
+  padding:calc(var(--u)*1.15) calc(var(--u)*1.35);display:flex;flex-direction:column;justify-content:center;gap:calc(var(--u)*.35)}
+.panel .head{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*1)}
+
+/* ---------- Nucleo / sfera energetica ---------- */
+.core{--s:calc(var(--u)*26);position:relative;width:var(--s);height:var(--s);flex:none}
+.core .ring{position:absolute;border-radius:50%}
+.core .r1{inset:0;border:1px solid rgba(0,229,255,.35)}
+.core .r2{inset:4.5%;border:1px dashed rgba(255,179,0,.5);animation:spin 46s linear infinite}
+.core .r3{inset:9%;animation:spinR 30s linear infinite;
+  background:conic-gradient(from 20deg,var(--gold) 0 34deg,transparent 34deg 96deg,var(--cyan) 96deg 150deg,transparent 150deg 212deg,var(--orange) 212deg 246deg,transparent 246deg 308deg,var(--azure) 308deg 338deg,transparent 338deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - calc(var(--u)*.34)),#000 calc(100% - calc(var(--u)*.3)));
+          mask:radial-gradient(farthest-side,transparent calc(100% - calc(var(--u)*.34)),#000 calc(100% - calc(var(--u)*.3)));
+  filter:drop-shadow(0 0 6px rgba(0,229,255,.6))}
+.core .r4{inset:15%;border:1px solid rgba(0,229,255,.28);animation:spin 60s linear infinite}
+.core .r4::before,.core .r4::after{content:"";position:absolute;width:calc(var(--u)*.55);height:calc(var(--u)*.55);border-radius:50%}
+.core .r4::before{top:calc(var(--u)*-.28);left:50%;background:var(--gold);box-shadow:0 0 12px var(--gold)}
+.core .r4::after{bottom:calc(var(--u)*-.28);left:50%;background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+.core .orb{position:absolute;inset:21%;border-radius:50%;
+  background:
+    radial-gradient(circle at 38% 34%,rgba(255,255,255,.9),rgba(255,255,255,0) 26%),
+    radial-gradient(circle at 26% 52%,rgba(255,150,0,.95),rgba(255,110,0,.25) 52%,transparent 72%),
+    radial-gradient(circle at 76% 48%,rgba(0,225,255,.95),rgba(0,160,255,.25) 52%,transparent 72%),
+    radial-gradient(circle at 50% 50%,#12303f,#050b11 78%);
+  box-shadow:calc(var(--u)*-1.6) 0 calc(var(--u)*4.5) rgba(255,140,0,.45),calc(var(--u)*1.6) 0 calc(var(--u)*4.5) rgba(0,210,255,.45),
+             inset 0 0 calc(var(--u)*3) rgba(0,0,0,.55);
+  animation:breathe 3.6s ease-in-out infinite}
+.core .ticks{position:absolute;inset:-1.6%;border-radius:50%;animation:spinR 90s linear infinite;
+  background:repeating-conic-gradient(from 0deg,rgba(143,180,199,.5) 0 .6deg,transparent .6deg 6deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - calc(var(--u)*.5)),#000 calc(100% - calc(var(--u)*.46)));
+          mask:radial-gradient(farthest-side,transparent calc(100% - calc(var(--u)*.5)),#000 calc(100% - calc(var(--u)*.46)))}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinR{to{transform:rotate(-360deg)}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+
+/* barra vocale */
+.voicebar{display:flex;align-items:center;gap:calc(var(--u)*1.4);padding:calc(var(--u)*.95) calc(var(--u)*1.5);
+  clip-path:var(--cut);background:linear-gradient(90deg,rgba(255,150,0,.16),rgba(6,16,24,.92) 30%,rgba(0,210,255,.14));
+  border-top:1px solid rgba(0,229,255,.35);border-bottom:1px solid rgba(255,170,0,.3)}
+.wave{display:flex;align-items:center;gap:calc(var(--u)*.28);height:calc(var(--u)*2.2);flex:none}
+.wave i{width:calc(var(--u)*.34);border-radius:2px;background:linear-gradient(180deg,var(--cyan),var(--azure));
+  animation:wv 1.1s ease-in-out infinite}
+.wave i:nth-child(odd){background:linear-gradient(180deg,var(--gold),var(--orange))}
+@keyframes wv{0%,100%{height:22%}50%{height:100%}}
+.voicebar .q{font-size:calc(var(--u)*1.5);font-weight:600;letter-spacing:.04em;color:#fff;white-space:nowrap}
+.voicebar .a{font-size:calc(var(--u)*1.5);font-weight:600;color:var(--cyan);white-space:nowrap}
+.voicebar .arr{color:var(--gold);font-size:calc(var(--u)*1.5)}
+.mic-chip{display:flex;align-items:center;gap:calc(var(--u)*.6);flex:none}
+.mic-chip svg{width:calc(var(--u)*1.5);height:calc(var(--u)*1.5);stroke:var(--cyan);fill:none;stroke-width:1.8}
+
+/* topbar interna */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*2)}
+.wordmark{font-family:Arial,Roboto,sans-serif;font-weight:900;font-size:calc(var(--u)*1.9);letter-spacing:.42em;color:#fff;flex:none}
+.wordmark span{color:var(--gold)}
+.wordmark small{display:block;font-family:sans-serif;font-weight:600;font-size:calc(var(--u)*.85);
+  letter-spacing:.5em;color:var(--faint);margin-top:.15em;white-space:nowrap}
+.status-chips{display:flex;gap:calc(var(--u)*.8);align-items:center}
+.chip{display:flex;align-items:center;gap:calc(var(--u)*.55);padding:calc(var(--u)*.45) calc(var(--u)*.95);
+  border:1px solid rgba(0,229,255,.3);background:rgba(0,229,255,.05);
+  font-size:calc(var(--u)*1);font-weight:700;letter-spacing:.18em;color:var(--ink);white-space:nowrap}
+.chip svg{width:calc(var(--u)*1.25);height:calc(var(--u)*1.25);stroke:var(--cyan);fill:none;stroke-width:1.8;flex:none}
+.chip.gold{border-color:rgba(255,179,0,.45);background:rgba(255,150,0,.06)}
+.chip.gold svg{stroke:var(--gold)}
+
+/* ---------- 1 · Accensione ---------- */
+#s-accensione{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1.1)}
+.boot-title{font-family:Arial,Roboto,sans-serif;font-weight:800;font-size:calc(var(--u)*2.5);letter-spacing:.5em;color:#fff;text-indent:.5em}
+.boot-title span{color:var(--gold);text-shadow:0 0 22px rgba(255,170,0,.8)}
+.boot-sub{font-size:calc(var(--u)*1.05);letter-spacing:.55em;text-indent:.55em;color:var(--dim);text-transform:uppercase}
+.boot-pct{font-family:Arial,Roboto,sans-serif;font-weight:900;font-size:calc(var(--u)*4.6);line-height:1;
+  background:linear-gradient(90deg,var(--gold),#fff 55%,var(--cyan));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.boot-bar{width:calc(var(--u)*34);height:calc(var(--u)*.55);background:rgba(143,180,199,.18);clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.boot-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--orange),var(--gold) 45%,var(--cyan));
+  box-shadow:0 0 16px rgba(0,229,255,.7);transition:width .2s linear}
+.boot-checks{display:flex;gap:calc(var(--u)*2.6);margin-top:calc(var(--u)*.4)}
+.boot-checks div{display:flex;align-items:center;gap:calc(var(--u)*.6);font-size:calc(var(--u)*1.05);font-weight:600;letter-spacing:.22em;color:var(--dim)}
+.boot-checks div.done{color:var(--ink)}
+.boot-checks div .st{font-family:ui-monospace,"Roboto Mono",monospace;color:var(--cyan)}
+.boot-checks div:not(.done) .st{color:var(--amber)}
+
+/* ---------- 2 · Online ---------- */
+#s-online{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*.9);text-align:center}
+.online-word{font-family:Arial,Roboto,sans-serif;font-weight:900;font-size:calc(var(--u)*6.4);letter-spacing:.34em;text-indent:.34em;line-height:1;
+  background:linear-gradient(90deg,var(--gold),#fff 50%,var(--cyan));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 26px rgba(0,229,255,.35))}
+.greeting{font-size:calc(var(--u)*2.5);font-weight:600;letter-spacing:.06em;color:#fff}
+.greeting b{color:var(--gold);font-weight:700}
+.online-sub{font-size:calc(var(--u)*1.35);color:var(--dim);letter-spacing:.14em}
+.online-sub .mono{color:var(--cyan)}
+
+/* ---------- 3 · Dashboard ---------- */
+#s-dashboard{display:grid;grid-template-rows:auto 1fr auto;gap:calc(var(--u)*1.3)}
+.dash-main{display:grid;grid-template-columns:calc(var(--u)*23.5) 1fr calc(var(--u)*23.5);gap:calc(var(--u)*1.5);min-height:0}
+.dash-col{display:flex;flex-direction:column;gap:calc(var(--u)*1.1);min-height:0}
+.dash-col .panel{flex:1}
+.dash-center{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.dash-center .core{--s:calc(var(--u)*29)}
+.speed-wrap{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);text-align:center;z-index:3}
+.speed-num{font-family:Arial,Roboto,sans-serif;font-weight:900;font-size:calc(var(--u)*8.6);line-height:.95;color:#fff;
+  text-shadow:0 0 34px rgba(0,229,255,.65),0 0 90px rgba(255,160,0,.35)}
+.speed-lbl{font-size:calc(var(--u)*1.15);font-weight:700;letter-spacing:.6em;text-indent:.6em;color:var(--cyan)}
+.dash-under{display:flex;gap:calc(var(--u)*.8);margin-top:calc(var(--u)*.6)}
+.stat-num{font-size:calc(var(--u)*2.9)}
+.stat-num.sm{font-size:calc(var(--u)*2.35)}
+.split{display:flex;justify-content:space-between;gap:calc(var(--u)*1)}
+.split>div{flex:1}
+.off-val{color:var(--faint)!important;text-shadow:none!important}
+.off-tag{font-size:calc(var(--u)*.92);font-weight:700;letter-spacing:.2em;color:var(--amber);white-space:nowrap}
+.split .lbl{letter-spacing:.18em;white-space:nowrap}
+
+/* ---------- 4 · Pista ---------- */
+#s-pista{display:grid;grid-template-rows:auto 1fr auto;gap:calc(var(--u)*1.3)}
+.pista-main{display:grid;grid-template-columns:calc(var(--u)*40) 1fr;gap:calc(var(--u)*1.5);min-height:0}
+.lap-timer{font-size:calc(var(--u)*7.4);letter-spacing:.02em}
+.delta{color:#3dffb0;text-shadow:0 0 16px rgba(61,255,176,.5)}
+.pista-rows{display:grid;grid-template-columns:1fr 1fr 1fr;gap:calc(var(--u)*1.1);margin-top:calc(var(--u)*1.1)}
+.track-svg{width:100%;height:100%;min-height:0}
+.bottom-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*1.1)}
+.bottom-strip .panel>.in{padding:calc(var(--u)*.85) calc(var(--u)*1.2)}
+.rec{display:flex;align-items:center;gap:calc(var(--u)*.6);color:var(--red);font-weight:700;letter-spacing:.3em;font-size:calc(var(--u)*1.05)}
+.rec i{width:calc(var(--u)*.7);height:calc(var(--u)*.7);border-radius:50%;background:var(--red);box-shadow:0 0 12px var(--red);animation:pulse 1.2s infinite}
+
+/* ---------- 5 · Dati ---------- */
+#s-dati{display:grid;grid-template-rows:auto 1fr auto;gap:calc(var(--u)*1.2)}
+.dati-main{display:grid;grid-template-columns:calc(var(--u)*57) 1fr;gap:calc(var(--u)*1.5);min-height:0}
+.chart-svg{width:100%;flex:1;min-height:0}
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*1.1);height:100%}
+.dati-bottom{display:grid;grid-template-columns:calc(var(--u)*57) 1fr;gap:calc(var(--u)*1.5)}
+table.laps{width:100%;border-collapse:collapse;font-size:calc(var(--u)*1.22)}
+table.laps th{font-size:calc(var(--u)*.92);letter-spacing:.26em;color:var(--faint);text-align:left;
+  padding:calc(var(--u)*.3) calc(var(--u)*.8);border-bottom:1px solid rgba(0,229,255,.25);font-weight:700}
+table.laps td{padding:calc(var(--u)*.34) calc(var(--u)*.8);font-family:ui-monospace,"Roboto Mono",monospace;color:var(--ink);
+  border-bottom:1px solid rgba(143,180,199,.12)}
+table.laps tr.best td{color:var(--gold)}
+table.laps td.neg{color:#3dffb0} table.laps td.pos{color:var(--red)}
+.btn{display:inline-flex;align-items:center;gap:calc(var(--u)*.7);padding:calc(var(--u)*.8) calc(var(--u)*1.6);cursor:pointer;
+  font-family:sans-serif;font-size:calc(var(--u)*1.2);font-weight:700;letter-spacing:.24em;color:#04121a;
+  background:linear-gradient(90deg,var(--gold),var(--orange));border:none;
+  clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.btn.cyan{background:linear-gradient(90deg,var(--cyan),var(--azure))}
+.btn.ghost{background:transparent;color:var(--cyan);border:1px solid rgba(0,229,255,.5);clip-path:none}
+.note{font-size:calc(var(--u)*1.18);line-height:1.45;color:var(--dim)}
+.note b{color:var(--ink)} .note .gold-t{color:var(--gold)} .note .cyan-t{color:var(--cyan)}
+
+/* ---------- 6 · Stato ---------- */
+#s-stato{display:grid;grid-template-rows:auto 1fr auto;gap:calc(var(--u)*1.2)}
+.stato-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:calc(var(--u)*1.1);min-height:0}
+.stato-card .in{gap:calc(var(--u)*.25);justify-content:center}
+.stato-card .ic{display:flex;align-items:center;justify-content:space-between}
+.stato-card svg{width:calc(var(--u)*1.9);height:calc(var(--u)*1.9);stroke:var(--cyan);fill:none;stroke-width:1.6}
+.stato-card.warn svg{stroke:var(--amber)} .stato-card.off svg{stroke:var(--faint)}
+.stato-card .val{font-family:Arial,Roboto,sans-serif;font-weight:700;font-size:calc(var(--u)*1.85);color:#fff;line-height:1.1}
+.stato-card.off .val{color:var(--faint)}
+.stato-card .sub{font-size:calc(var(--u)*1.05);color:var(--dim);letter-spacing:.08em}
+.safety{display:flex;align-items:center;gap:calc(var(--u)*1.2);padding:calc(var(--u)*.9) calc(var(--u)*1.5);
+  border:1px solid rgba(255,179,0,.4);background:rgba(255,150,0,.06);
+  font-size:calc(var(--u)*1.25);font-weight:600;letter-spacing:.1em;color:var(--ink)}
+.safety svg{width:calc(var(--u)*1.8);height:calc(var(--u)*1.8);stroke:var(--gold);fill:none;stroke-width:1.8;flex:none}
+.safety b{color:var(--gold)}
+
+/* ---------- 7 · Collegamenti ---------- */
+#s-collegamenti{display:grid;grid-template-rows:auto 1fr auto;gap:calc(var(--u)*1.2)}
+.conn-main{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*1.5);min-height:0}
+.conn-list{display:flex;flex-direction:column;gap:calc(var(--u)*.9);margin-top:calc(var(--u)*.6)}
+.conn-row{display:flex;align-items:center;gap:calc(var(--u)*1.1);padding:calc(var(--u)*.85) calc(var(--u)*1.1);
+  border:1px solid rgba(0,229,255,.18);background:rgba(0,229,255,.03)}
+.conn-row svg{width:calc(var(--u)*1.8);height:calc(var(--u)*1.8);stroke:var(--cyan);fill:none;stroke-width:1.6;flex:none}
+.conn-row .nm{font-size:calc(var(--u)*1.45);font-weight:700;letter-spacing:.06em;color:#fff;line-height:1.15}
+.conn-row .ds{font-size:calc(var(--u)*1.08);color:var(--dim);letter-spacing:.05em}
+.conn-row .tag{margin-left:auto;font-size:calc(var(--u)*.92);font-weight:700;letter-spacing:.24em;white-space:nowrap}
+.tag.ok{color:var(--cyan)} .tag.warn{color:var(--amber)} .tag.future{color:var(--gold)}
+
+/* ---------- 8 · Impostazioni ---------- */
+#s-impostazioni{display:grid;grid-template-rows:auto 1fr;gap:calc(var(--u)*1.2)}
+.set-main{display:grid;grid-template-columns:calc(var(--u)*44) 1fr;gap:calc(var(--u)*1.5);min-height:0}
+.set-list{display:flex;flex-direction:column;justify-content:space-between;height:100%}
+.set-row{display:flex;align-items:center;gap:calc(var(--u)*1.2);padding:calc(var(--u)*.62) 0;border-bottom:1px solid rgba(143,180,199,.14)}
+.set-row:last-child{border-bottom:none}
+.set-row .nm{font-size:calc(var(--u)*1.35);font-weight:700;letter-spacing:.06em;color:#fff}
+.set-row .ds{font-size:calc(var(--u)*1.05);color:var(--dim)}
+.set-row .val{margin-left:auto;font-family:ui-monospace,"Roboto Mono",monospace;font-size:calc(var(--u)*1.25);color:var(--cyan);white-space:nowrap}
+.set-row .val.gold{color:var(--gold)}
+.toggle{margin-left:auto;width:calc(var(--u)*4.4);height:calc(var(--u)*2);flex:none;position:relative;
+  border:1px solid rgba(143,180,199,.5);background:rgba(143,180,199,.1);border-radius:calc(var(--u)*2)}
+.toggle i{position:absolute;top:50%;left:calc(var(--u)*.28);transform:translateY(-50%);
+  width:calc(var(--u)*1.45);height:calc(var(--u)*1.45);border-radius:50%;background:var(--faint)}
+.toggle.on{border-color:rgba(0,229,255,.7);background:rgba(0,229,255,.14)}
+.toggle.on i{left:auto;right:calc(var(--u)*.28);background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+.slider{margin-left:auto;display:flex;align-items:center;gap:calc(var(--u)*1)}
+.slider .track{width:calc(var(--u)*11);height:calc(var(--u)*.5);background:rgba(143,180,199,.25);position:relative}
+.slider .fill{position:absolute;inset:0;width:60%;background:linear-gradient(90deg,var(--orange),var(--gold))}
+.slider .knob{position:absolute;top:50%;left:60%;transform:translate(-50%,-50%);
+  width:calc(var(--u)*1.5);height:calc(var(--u)*1.5);border-radius:50%;background:#fff;box-shadow:0 0 12px rgba(255,179,0,.8)}
+.cmd-group{margin-bottom:calc(var(--u)*.62)}
+.cmd-group:last-child{margin-bottom:0}
+.cmd-chips{display:flex;flex-wrap:wrap;gap:calc(var(--u)*.6);margin-top:calc(var(--u)*.5)}
+.cmd{font-family:ui-monospace,"Roboto Mono",monospace;font-size:calc(var(--u)*1.02);color:var(--ink);
+  padding:calc(var(--u)*.34) calc(var(--u)*.8);border:1px solid rgba(0,229,255,.3);background:rgba(0,229,255,.05)}
+.cmd.gold{border-color:rgba(255,179,0,.45);background:rgba(255,150,0,.06)}
+
+/* ---------- Percorso pista memorizzato (scelta / registrazione / salvate / partenza) ---------- */
+#s-scelta-pista,#s-registra-pista,#s-piste-salvate,#s-partenza{display:grid;grid-template-rows:auto 1fr auto;gap:calc(var(--u)*1.2)}
+.mark-asks{display:flex;align-items:center;gap:calc(var(--u)*1.4);padding:calc(var(--u)*.9) calc(var(--u)*1.5);
+  clip-path:var(--cut);background:linear-gradient(90deg,rgba(255,150,0,.16),rgba(6,16,24,.92) 32%,rgba(0,210,255,.14));
+  border-top:1px solid rgba(255,170,0,.35);border-bottom:1px solid rgba(0,229,255,.3)}
+.mark-asks .say{font-size:calc(var(--u)*2);font-weight:600;color:#fff;letter-spacing:.03em}
+.mark-asks .say b{color:var(--gold)}
+.choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*1.6);min-height:0}
+.choice-card .in{justify-content:center;align-items:flex-start;gap:calc(var(--u)*.8);padding:calc(var(--u)*2) calc(var(--u)*2.4)}
+.choice-card svg{width:calc(var(--u)*5.2);height:calc(var(--u)*5.2);fill:none;stroke-width:1.5}
+.choice-card.gold svg{stroke:var(--gold)} .choice-card.cyan svg{stroke:var(--cyan)}
+.choice-title{font-family:Arial,Roboto,sans-serif;font-weight:900;font-size:calc(var(--u)*3.6);line-height:1.05;color:#fff}
+.choice-card.gold .choice-title{text-shadow:0 0 26px rgba(255,170,0,.55)}
+.choice-card.cyan .choice-title{text-shadow:0 0 26px rgba(0,229,255,.55)}
+.choice-desc{font-size:calc(var(--u)*1.45);line-height:1.4;color:var(--dim);max-width:calc(var(--u)*34)}
+.choice-desc b{color:var(--ink)}
+.say-cmd{display:inline-block;font-family:ui-monospace,"Roboto Mono",monospace;font-size:calc(var(--u)*1.55);color:#fff;
+  padding:calc(var(--u)*.65) calc(var(--u)*1.3);border:1px solid rgba(255,179,0,.6);background:rgba(255,150,0,.1)}
+.say-cmd.cyan{border-color:rgba(0,229,255,.6);background:rgba(0,229,255,.08)}
+.map-main{display:grid;grid-template-columns:1fr calc(var(--u)*32);gap:calc(var(--u)*1.5);min-height:0}
+.map-svg{width:100%;height:100%;min-height:0}
+.stat-stack{display:flex;flex-direction:column;gap:calc(var(--u)*1.1);min-height:0}
+.stat-stack .panel{flex:1}
+.state-banner{padding:calc(var(--u)*1) calc(var(--u)*1.3);border:1px solid rgba(255,179,0,.55);background:rgba(255,150,0,.09);
+  font-size:calc(var(--u)*1.5);font-weight:700;line-height:1.3;color:#fff;letter-spacing:.04em}
+.state-banner b{color:var(--gold)}
+.state-banner.cyan{border-color:rgba(0,229,255,.55);background:rgba(0,229,255,.07)}
+.state-banner.cyan b{color:var(--cyan)}
+.close-bar{height:calc(var(--u)*.65);background:rgba(143,180,199,.2);margin-top:calc(var(--u)*.6);
+  clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.close-bar i{display:block;height:100%;width:93%;background:linear-gradient(90deg,var(--orange),var(--gold) 55%,var(--cyan));
+  box-shadow:0 0 14px rgba(0,229,255,.7)}
+.command-strip{display:flex;align-items:center;gap:calc(var(--u)*.8);flex-wrap:wrap}
+.command-strip .cmd{font-size:calc(var(--u)*1.18);padding:calc(var(--u)*.5) calc(var(--u)*1)}
+.saved-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--u)*1.5);min-height:0}
+.saved-card .in{justify-content:center;gap:calc(var(--u)*.7);padding:calc(var(--u)*1.1) calc(var(--u)*1.4)}
+.saved-card.selected{outline:2px solid rgba(255,179,0,.75);outline-offset:-2px}
+.saved-name{font-family:Arial,Roboto,sans-serif;font-weight:800;font-size:calc(var(--u)*2.05);color:#fff;line-height:1.1}
+.mini-track{width:100%;height:calc(var(--u)*19);flex:none}
+.saved-meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:calc(var(--u)*.8);width:100%}
+.saved-meta .v{font-family:ui-monospace,"Roboto Mono",monospace;font-size:calc(var(--u)*1.35);color:#fff;white-space:nowrap}
+.saved-meta .lbl{font-size:calc(var(--u)*.82);letter-spacing:.16em}
+.phase-steps{display:flex;gap:calc(var(--u)*.8);align-items:stretch}
+.phase{flex:1;padding:calc(var(--u)*.6) calc(var(--u)*.85);border:1px solid rgba(143,180,199,.3);background:rgba(143,180,199,.05);
+  font-size:calc(var(--u)*1.08);font-weight:700;letter-spacing:.05em;color:var(--dim);line-height:1.25}
+.phase b{display:block;font-family:ui-monospace,"Roboto Mono",monospace;font-weight:400;font-size:calc(var(--u)*.95);color:var(--faint);letter-spacing:.24em}
+.phase.done{border-color:rgba(0,229,255,.5);color:var(--ink)} .phase.done b{color:var(--cyan)}
+.phase.now{border-color:rgba(255,179,0,.75);background:rgba(255,150,0,.12);color:#fff} .phase.now b{color:var(--gold)}
+.arrived{font-family:Arial,Roboto,sans-serif;font-weight:900;font-size:calc(var(--u)*3.4);line-height:1;color:#3dffb0;
+  text-shadow:0 0 28px rgba(61,255,176,.55);letter-spacing:.06em}
+.cd-line{font-family:Arial,Roboto,sans-serif;font-weight:900;font-size:calc(var(--u)*4.1);line-height:1.05;color:rgba(143,180,199,.45);
+  display:flex;align-items:baseline;gap:.14em;flex-wrap:nowrap;white-space:nowrap}
+.cd-line .cd-num{transition:color .15s,text-shadow .15s}
+.cd-line .cd-num.on{color:#fff;text-shadow:0 0 34px rgba(0,229,255,.8)}
+.cd-line .cd-num.via.on{color:var(--gold);text-shadow:0 0 38px rgba(255,170,0,.9)}
+.cd-say{font-size:calc(var(--u)*1.7);font-weight:700;letter-spacing:.3em;color:var(--cyan);text-transform:uppercase}
+
+
+/* ---------- Adattamento allo schermo reale del telefono ---------- */
+html,body{height:100%;overflow:hidden;background:#000;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+body{padding:0;font-family:system-ui,Roboto,sans-serif}
+.stage{position:fixed;inset:0;overflow:hidden;background:#010406}
+.bg-grid{background-size:auto,auto,auto,calc(var(--u)*4) calc(var(--u)*4),calc(var(--u)*4) calc(var(--u)*4)}
+.screen{padding:calc(var(--u)*1.6) calc(var(--u)*2.2);min-width:0}
+.lbl{font-size:max(8px,calc(var(--u)*1.05))}
+.off-tag{font-size:max(7px,calc(var(--u)*.88));letter-spacing:.12em}
+.screen>*{min-width:0;min-height:0}
+.panel{min-width:0;min-height:0}
+.panel>.in{overflow:hidden;min-height:0}
+.say-cmd,.cmd{user-select:none}
+.dash-center .core{--s:min(calc(var(--u)*29),62vh)}
+#s-scelta-pista,#s-registra-pista,#s-piste-salvate,#s-partenza{grid-template-columns:100%}
+#s-dashboard,#s-pista,#s-dati,#s-stato,#s-collegamenti,#s-impostazioni{grid-template-columns:100%}
+#s-pista{grid-template-rows:auto 1fr auto}
+.pista-main>div{display:flex;flex-direction:column;min-height:0}
+.pista-main>div>.panel:first-child{flex:1}
+.map-svg,.track-svg{flex:1;min-height:0;height:0}
+.map-main .panel>.in,.pista-main>.panel>.in{justify-content:flex-start}
+.saved-grid{grid-template-rows:100%}
+.mini-track{flex:1;min-height:0;height:0}
+.saved-card{cursor:pointer}
+.chart-svg{height:0}
+.dati-bottom .panel>.in{max-height:calc(var(--u)*15)}
+.scrolly{overflow:auto!important;touch-action:pan-y}
+.stato-card .val{font-size:calc(var(--u)*1.75)}
+.dot.na{background:var(--faint)}
+button.btn{line-height:1.2}
+.btn.sm{padding:calc(var(--u)*.6) calc(var(--u)*1.1);font-size:max(9px,calc(var(--u)*1.05));letter-spacing:.14em}
+.btns{display:flex;gap:calc(var(--u)*.8);flex-wrap:wrap;align-items:center}
+.badge.red{border-color:var(--red);color:var(--red);background:rgba(255,80,60,.1)}
+
+/* banner SIMULAZIONE sempre evidente */
+#simBanner{position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:50;display:none;
+  background:repeating-linear-gradient(45deg,#ffb300 0 14px,#ff7a00 14px 28px);color:#000;
+  font:900 max(14px,calc(var(--u)*1.9)) Arial,Roboto,sans-serif;letter-spacing:.5em;padding:.15em 1.4em .15em 1.9em;pointer-events:none}
+body.sim #simBanner{display:block}
+body.sim .stage{box-shadow:inset 0 0 0 4px #ffb300}
+
+/* barra vocale a comparsa per le schermate che non ne hanno una fissa */
+#toast{position:absolute;left:calc(var(--u)*2.2);right:calc(var(--u)*2.2);top:calc(var(--u)*.7);z-index:30;display:none;background:#06121b}
+#toast.show{display:flex}
+.voicebar{min-width:0;overflow:hidden}
+.voicebar .q,.voicebar .a{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.voicebar .q{flex:0 1 auto;max-width:42%}
+.voicebar .a{flex:1}
+.voicebar.quiet .wave i{animation:none;height:18%}
+
+/* standby e accensione */
+#standby,#start{position:fixed;inset:0;z-index:60;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*2);text-align:center}
+#standby.show,#start.show{display:flex}
+#standby .core{opacity:.35}
+#start{cursor:pointer;padding:16px}
+#start .t{font:900 calc(var(--u)*5) Arial,Roboto,sans-serif;letter-spacing:.4em;color:#fff}
+#start .t span{color:var(--gold)}
+#start .g{font-size:max(16px,calc(var(--u)*2.4));font-weight:700;letter-spacing:.2em;color:#04121a;padding:1em 2.4em;
+  background:linear-gradient(90deg,var(--gold),var(--cyan));clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+#start .n{font-size:max(12px,calc(var(--u)*1.3));color:var(--dim);max-width:60em;line-height:1.5}
+
+/* finestre di servizio (solo da fermo) */
+#modal{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:12px}
+#modal.show{display:flex}
+#modal .box{width:min(560px,96vw);max-height:94vh;overflow:auto;background:#06121b;border:1px solid var(--cyan);padding:16px;display:flex;flex-direction:column;gap:10px;font-size:15px}
+#modal input[type=text],#modal input[type=url],#modal input[type=password],#modal select{width:100%;background:#000;color:#fff;border:1px solid rgba(0,229,255,.4);padding:10px;font-size:15px;user-select:text;-webkit-user-select:text}
+#modal .btn{font-size:14px;padding:10px 16px}
+#modal .btns{gap:8px}
+
+/* guida alla partenza */
+.nav-arrow{width:calc(var(--u)*9);height:calc(var(--u)*9);flex:none}
+.arrived.go{color:#3dffb0}
+.arrived.nav{color:#fff;font-size:calc(var(--u)*2.6)}
+.blog{font-family:ui-monospace,monospace;font-size:max(10px,calc(var(--u)*1));color:var(--ink);white-space:pre-wrap;word-break:break-all;user-select:text;-webkit-user-select:text}
+.rotate{display:none}
+@media (orientation:portrait){
+  .rotate{display:block;position:fixed;left:0;right:0;bottom:8px;z-index:70;text-align:center;color:var(--amber);font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){.core *,.wave i{animation:none!important}}
+
+.head .mono{font-size:max(9px,calc(var(--u)*1.05))}
+.stat-num{font-size:calc(var(--u)*3.6)} .stat-num.sm{font-size:calc(var(--u)*3)}
+.close-bar{flex:none}
+.stat-stack{gap:calc(var(--u)*.8)}
+.stat-stack .panel>.in{padding:calc(var(--u)*.7) calc(var(--u)*1.2);gap:calc(var(--u)*.2)}
+.set-row{padding:calc(var(--u)*.25) 0}
+.set-list{min-height:0}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#030a12">
+<meta name="mobile-web-app-capable" content="yes">
+</head>
+<body>
+<div class="stage"><div class="bg-grid"></div><canvas id="fx" aria-hidden="true"></canvas><section class="screen" id="s-accensione"><div><div class="boot-title">MARK <span>—</span> POWERING ON</div><div class="boot-sub" style="text-align:center;margin-top:calc(var(--u)*.5)">Assistente personale · Go-kart elettrico</div></div><div class="core" style="--s:calc(var(--u)*23)" aria-hidden="true"><div class="ticks"></div><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="orb"></div></div><div class="boot-pct" id="bootPct">0%</div><div class="boot-bar"><i id="bootBar"></i></div><div class="boot-checks" id="bootChecks"><div data-at="18" data-k="tts"><span class="st">···</span> NUCLEO VOCALE</div><div data-at="42" data-k="gps"><span class="st">···</span> GPS</div><div data-at="64" data-k="mic"><span class="st">···</span> MICROFONO</div><div data-at="86" data-k="audio"><span class="st">···</span> CASSA BLUETOOTH</div><div data-at="97" data-k="db"><span class="st">···</span> TELEMETRIA</div></div></section><section class="screen" id="s-online"><div class="core" style="--s:calc(var(--u)*21)" aria-hidden="true"><div class="ticks"></div><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="orb"></div></div><div class="online-word">ONLINE</div><div class="greeting"><span id="greetWord">Buonasera</span>, <b>signore</b>.</div><div class="online-sub">MARK è online e pronto. &nbsp;Dica <span class="mono">«Mark, modalità pista»</span> per iniziare.</div><div class="status-chips" style="margin-top:calc(var(--u)*.8)" data-bind="chips"></div></section><section class="screen" id="s-dashboard"><div class="topbar"><div class="wordmark">M<span>A</span>RK<small data-bind="sub">GO-KART · DASHBOARD</small></div><span class="badge " data-bind="source">—</span><div class="status-chips" data-bind="chips"></div></div><div class="dash-main"><div class="dash-col"><div class="panel"><div class="in"><div class="head"><span class="lbl cyan">Giro attuale · <span id="dLapN">--</span></span><span class="dot na" id="dLapDot"></span></div><div class="big stat-num" id="dLap">--:--.--</div><div class="lbl" style="letter-spacing:.14em"><span id="dDeltaL">Delta sul migliore</span> <span class="delta mono" id="dDelta">--</span></div></div></div><div class="panel "><div class="in"><span class="lbl ">Ultimo giro</span><div class="big stat-num sm" id="dLast">--</div></div></div><div class="panel gold"><div class="in"><span class="lbl gold">Miglior giro</span><div class="big stat-num sm gold" id="dBest">--</div></div></div></div><div class="dash-center"><div class="core" aria-hidden="true"><div class="ticks"></div><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="orb"></div></div><div class="speed-wrap"><div class="speed-num" id="dSpeed">--</div><div class="speed-lbl" id="dSpeedL">KM/H · GPS</div></div><div class="dash-under"><span class="chip" id="dSess"></span><span class="chip gold" id="dSim"></span></div></div><div class="dash-col"><div class="panel"><div class="in"><div class="split"><div><span class="lbl">Sessione</span><div class="big stat-num sm" id="dTime">--:--</div></div><div><span class="lbl">Distanza</span><div class="big stat-num sm"><span id="dDist">--</span><span class="unit">KM</span></div></div></div></div></div><div class="panel"><div class="in"><div class="split"><div><span class="lbl gold">Vel. massima</span><div class="big stat-num sm" id="dMax">--</div></div><div><span class="lbl cyan">Vel. media</span><div class="big stat-num sm" id="dAvg">--</div></div></div></div></div><div class="panel"><div class="in"><div class="split"><div><span class="lbl">Giri motore</span><div class="big stat-num sm off-val">--</div><div class="off-tag">NON COLLEGATO</div></div><div><span class="lbl" style="letter-spacing:.08em">Batt. hover.</span><div class="big stat-num sm off-val">--</div><div class="off-tag">NON COLLEGATO</div></div></div><div class="off-tag" style="color:var(--faint)">TEMPERATURA -- NON COLLEGATO</div></div></div></div></div><div class="voicebar quiet" ><div class="mic-chip"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="lbl cyan" data-bind="vstate">Voce</span></div><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="q" data-bind="heard">Dica «Mark, aiuto»</span><span class="arr">→</span><span class="a" data-bind="reply"></span></div></section><section class="screen" id="s-scelta-pista"><div class="topbar"><div class="wordmark">M<span>A</span>RK<small data-bind="sub">MODALITÀ PISTA · SCELTA PISTA</small></div><span class="badge cyan" data-bind="source">—</span><div class="status-chips" data-bind="chips"></div></div><div class="choice-grid"><div class="panel gold choice-card gold" data-cmd="crea nuova pista"><div class="in"><svg viewBox="0 0 24 24"><path d="M5 19c-1.8 0-3-1.3-3-3s1.2-3 3-3c3.4 0 3.6-6 7-6 1.8 0 3 1.3 3 3"/><circle cx="5" cy="19" r="2.2"/><path d="M15 4v7M15 4l4.5 1.8L15 7.6"/></svg><span class="lbl gold">Opzione 1</span><div class="choice-title">CREA NUOVA<br>PISTA</div><p class="choice-desc">MARK registra il percorso dai <b>punti GPS</b> mentre guidi e disegna la linea del tracciato. Quando torni sul <b>punto di partenza</b>, la pista si chiude e viene memorizzata.</p><span class="say-cmd">«Mark, crea nuova pista»</span></div></div><div class="panel choice-card cyan" data-cmd="elenco piste"><div class="in"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M17.5 15.5l2 2 3.5-4"/></svg><span class="lbl cyan">Opzione 2 · <span id="nTracks">0</span> piste salvate</span><div class="choice-title">CARICA PISTA<br>SALVATA</div><p class="choice-desc">Di' il <b>nome della pista</b> e MARK carica subito il suo disegno, con la stessa linea di <b>partenza/arrivo</b> registrata la prima volta.</p><span class="say-cmd cyan">«Mark, metti pista [nome]»</span></div></div></div><div class="mark-asks"><div class="mic-chip"><svg viewBox="0 0 24 24" style="width:calc(var(--u)*1.8);height:calc(var(--u)*1.8);stroke:var(--gold);fill:none;stroke-width:1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="lbl gold">MARK chiede</span></div><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="say">«Vuole <b>creare una nuova pista</b> o <b>caricarne una salvata</b>, signore?»</span></div></section><section class="screen" id="s-registra-pista"><div class="topbar"><div class="wordmark">M<span>A</span>RK<small data-bind="sub">REGISTRA NUOVA PISTA</small></div><span class="badge " data-bind="source">—</span><div class="status-chips" data-bind="chips"></div></div><div class="map-main"><div class="panel"><div class="in" style="padding:calc(var(--u)*1) calc(var(--u)*1.3)"><div class="head"><span class="lbl cyan">Linea del tracciato · punti GPS in tempo reale</span><span class="mono" style="color:var(--dim);white-space:nowrap" id="rPts">0 punti GPS</span></div><svg class="map-svg" id="mapReg" viewBox="0 0 640 390"></svg></div></div><div class="stat-stack"><div class="state-banner" id="rBanner"></div><div class="panel gold"><div class="in"><span class="lbl gold">Distanza dal punto di partenza</span><div class="big gold" style="font-size:calc(var(--u)*3.8)"><span id="rDist">--</span><span class="unit">M</span></div><div class="close-bar"><i id="rBar" style="width:0"></i></div><span class="lbl" style="letter-spacing:.16em" id="rClose">Chiusura percorso --</span></div></div><div class="panel"><div class="in"><div class="split"><div><span class="lbl">Registrati</span><div class="big" style="font-size:calc(var(--u)*2.5)"><span id="rLen">0</span><span class="unit">M</span></div></div><div><span class="lbl cyan">Precisione GPS</span><div class="big" style="font-size:calc(var(--u)*2.5)"><span id="rAcc">--</span><span class="unit">M</span></div></div></div></div></div><div class="panel"><div class="in"><span class="lbl cyan">Appena il percorso si chiude sullo stesso punto</span><p class="note">MARK <b>memorizza la pista</b> e chiede: <span class="gold-t">«Come vuole chiamarla, signore?»</span></p></div></div></div></div><div class="command-strip"><span class="lbl gold">Comandi vocali</span><span class="cmd gold" data-cmd="inizia registrazione pista">Mark, inizia registrazione pista</span><span class="cmd" data-cmd="chiudi pista">Mark, chiudi pista</span><span class="cmd" data-cmd="annulla registrazione">Mark, annulla registrazione</span></div></section><section class="screen" id="s-piste-salvate"><div class="topbar"><div class="wordmark">M<span>A</span>RK<small data-bind="sub">PISTE SALVATE</small></div><span class="badge " data-bind="source">—</span><div class="status-chips" data-bind="chips"></div></div><div class="saved-grid" id="savedGrid"></div><div class="command-strip"><span class="lbl gold">A voce</span><span class="cmd gold">Mark, salva pista come [nome]</span><span class="cmd">Mark, metti pista [nome]</span><span class="cmd">Mark, carica pista [nome]</span><span class="cmd">Mark, elenco piste</span><span class="cmd">Mark, rinomina pista [vecchio] in [nuovo]</span><span class="cmd">Mark, elimina pista [nome]</span><span class="note" id="pageInfo">Eliminazione solo dopo conferma vocale.</span></div></section><section class="screen" id="s-partenza"><div class="topbar"><div class="wordmark">M<span>A</span>RK<small data-bind="sub">PARTENZA</small></div><span class="badge " data-bind="source">—</span><div class="status-chips" data-bind="chips"></div></div><div class="map-main"><div class="panel"><div class="in" style="padding:calc(var(--u)*1) calc(var(--u)*1.3)"><div class="head"><span class="lbl cyan" id="pTitle">Disegno completo della pista memorizzata</span><span class="mono" style="color:var(--gold);white-space:nowrap">PARTENZA = ARRIVO</span></div><svg class="map-svg" id="mapStart" viewBox="0 0 640 390"></svg></div></div><div class="stat-stack"><div class="phase-steps" style="flex:none"><div class="phase" id="ph1"><b>FASE 1</b>Vai al punto di partenza, signore</div><div class="phase" id="ph2"><b>FASE 2</b>Sei arrivato</div><div class="phase" id="ph3"><b>FASE 3</b>Al mio 3 si parte</div></div><div class="panel gold"><div class="in" style="gap:calc(var(--u)*.7)"><div class="arrived" id="pHead">--</div><div class="cd-say" id="pSay"></div><div style="display:flex;justify-content:center" id="pArrowBox"><svg class="nav-arrow" viewBox="-50 -50 100 100"><path id="pArrow" d="M0-44L30 30 0 14-30 30Z" fill="#3dffb0"/></svg></div><div class="cd-line" id="cdLine"><span class="cd-num">3</span><span>·</span><span class="cd-num">2</span><span>·</span><span class="cd-num">1</span><span>·</span><span class="cd-num via">VIA</span></div><p class="note" id="pNote"></p></div></div><div class="panel" style="flex:.6"><div class="in"><div class="split"><div><span class="lbl">Distanza</span><div class="big" style="font-size:calc(var(--u)*2.9);color:#3dffb0"><span id="pDist">--</span><span class="unit">M</span></div></div><div><span class="lbl cyan">Timer giro</span><div class="big" style="font-size:calc(var(--u)*2.9)">00:00.00</div></div></div></div></div></div></div><div class="state-banner cyan" style="font-size:calc(var(--u)*1.3)">Partenza e arrivo sono <b>lo stesso punto e la stessa linea</b>, come nelle vere piste: al passaggio successivo su questa linea il giro si chiude e inizia subito il successivo.</div></section><section class="screen" id="s-pista"><div class="topbar"><div class="wordmark">M<span>A</span>RK<small data-bind="sub">MODALITÀ PISTA</small></div><span class="badge " data-bind="source">—</span><div class="status-chips" data-bind="chips"></div></div><div class="pista-main"><div><div class="panel"><div class="in" style="padding:calc(var(--u)*1.4) calc(var(--u)*1.7)"><div class="head"><span class="lbl cyan">Giro <span id="tLapN">--</span> · tempo attuale</span><span class="rec" id="tRec"></span></div><div class="big lap-timer" id="tLap">--:--.--</div><div style="display:flex;align-items:baseline;gap:calc(var(--u)*1.6)"><span class="lbl">Delta</span><span class="big delta" style="font-size:calc(var(--u)*3)" id="tDelta">--</span><span class="lbl" style="letter-spacing:.18em" id="tDeltaL">sul miglior giro</span></div></div></div><div class="pista-rows"><div class="panel "><div class="in"><span class="lbl ">Ultimo giro</span><div class="big " style="font-size:calc(var(--u)*2)" id="tLast">--</div></div></div><div class="panel gold"><div class="in"><span class="lbl gold">Migliore</span><div class="big gold" style="font-size:calc(var(--u)*2)" id="tBest">--</div></div></div><div class="panel "><div class="in"><span class="lbl cyan">Velocità</span><div class="big " style="font-size:calc(var(--u)*2)" id="tSpeed">--</div></div></div></div></div><div class="panel"><div class="in" style="padding:calc(var(--u)*1) calc(var(--u)*1.3)"><div class="head"><span class="lbl cyan" id="tName">Nessuna pista caricata</span><span class="mono" style="color:var(--dim);white-space:nowrap" id="tMeta"></span></div><svg class="track-svg" id="mapLive" viewBox="0 0 640 390"></svg><div class="note">Al passaggio sulla linea <b>partenza/arrivo</b> il giro si chiude e inizia il successivo, oppure dica <b>«Mark, nuovo giro»</b>.</div></div></div></div><div class="bottom-strip"><div class="panel "><div class="in"><span class="lbl ">Sessione</span><div class="big " style="font-size:calc(var(--u)*2)" id="tTime">--</div></div></div><div class="panel "><div class="in"><span class="lbl ">Distanza</span><div class="big " style="font-size:calc(var(--u)*2)" id="tDist">--</div></div></div><div class="panel "><div class="in"><span class="lbl gold">Vel. massima</span><div class="big " style="font-size:calc(var(--u)*2)" id="tMax">--</div></div></div><div class="panel "><div class="in"><span class="lbl cyan">Vel. media</span><div class="big " style="font-size:calc(var(--u)*2)" id="tAvg">--</div></div></div><div class="panel gold"><div class="in"><span class="lbl gold">Giri completati</span><div class="big gold" style="font-size:calc(var(--u)*2)" id="tDone">--</div></div></div></div></section><section class="screen" id="s-dati"><div class="topbar"><div class="wordmark">M<span>A</span>RK<small data-bind="sub">DATI · TELEMETRIA</small></div><span class="badge " data-bind="source">—</span><div class="status-chips" data-bind="chips"></div></div><div class="dati-main"><div class="panel"><div class="in" style="padding:calc(var(--u)*1) calc(var(--u)*1.3)"><div class="head"><span class="lbl cyan" id="gTitle">Velocità / tempo</span><span class="mono" style="color:var(--gold)" id="gMax"></span></div><svg class="chart-svg" id="chart" viewBox="0 0 640 250" preserveAspectRatio="none"></svg></div></div><div class="summary-grid"><div class="panel gold"><div class="in"><span class="lbl gold">Miglior giro</span><div class="big gold" style="font-size:calc(var(--u)*2.3)" id="gBest">--</div><span class="lbl" style="letter-spacing:.1em" id="gBestS"></span></div></div><div class="panel "><div class="in"><span class="lbl ">Giro medio</span><div class="big " style="font-size:calc(var(--u)*2.3)" id="gAvgLap">--</div><span class="lbl" style="letter-spacing:.1em" id="gAvgLapS"></span></div></div><div class="panel "><div class="in"><span class="lbl cyan">Distanza</span><div class="big " style="font-size:calc(var(--u)*2.3)" id="gDist">--</div><span class="lbl" style="letter-spacing:.1em" id="gDistS"></span></div></div><div class="panel "><div class="in"><span class="lbl ">Vel. max / media</span><div class="big " style="font-size:calc(var(--u)*2.3)" id="gSpeeds">--</div><span class="lbl" style="letter-spacing:.1em" id="gSpeedsS"></span></div></div></div></div><div class="dati-bottom"><div class="panel"><div class="in scrolly" style="padding:calc(var(--u)*.7) calc(var(--u)*1.2);justify-content:flex-start"><table class="laps" id="lapTable"></table></div></div><div class="panel gold"><div class="in scrolly" style="gap:calc(var(--u)*.6);justify-content:flex-start"><div class="btns"><button class="btn sm" data-act="json">ESPORTA JSON</button><button class="btn sm cyan" data-act="csvLaps">CSV GIRI</button><button class="btn sm cyan" data-act="csvSamples">CSV TELEMETRIA</button><button class="btn sm ghost" data-act="share">CONDIVIDI</button><button class="btn sm ghost" data-act="import">IMPORTA</button></div><p class="note" id="gCompare">In futuro <b>JARVIS sul PC</b> riceverà questi dati e confronterà le sessioni.</p></div></div></div></section><section class="screen" id="s-stato"><div class="topbar"><div class="wordmark">M<span>A</span>RK<small data-bind="sub">STATO KART</small></div><span class="badge cyan" data-bind="source">—</span><div class="status-chips" data-bind="chips"></div></div><div class="stato-grid"><div class="panel stato-card" id="c-gps"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg><span class="dot na"></span></div><span class="lbl">GPS telefono</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-mic"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="dot na"></span></div><span class="lbl">Microfono</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-tts"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6l-5 4H4z"/><path d="M16.5 9.5a4 4 0 0 1 0 5M19 7a7.5 7.5 0 0 1 0 10"/></svg><span class="dot na"></span></div><span class="lbl">Voce MARK</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-audio"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="14" r="3.4"/><circle cx="12" cy="7.4" r="1.2"/></svg><span class="dot na"></span></div><span class="lbl">Cassa Bluetooth</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-hover"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><path d="M7 8l10 8-5 4V4l5 4L7 16"/></svg><span class="dot na"></span></div><span class="lbl">Hoverboard Bluetooth</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-batt"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="8" width="17" height="8"/><path d="M22 11v2M5 11v2M8.5 11v2M12 11v2"/></svg><span class="dot na"></span></div><span class="lbl">Batteria telefono</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-net"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 10a13 13 0 0 1 18 0M6.5 13.5a8 8 0 0 1 11 0"/><circle cx="12" cy="18" r="1.4"/></svg><span class="dot na"></span></div><span class="lbl">Internet</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-wake"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><span class="dot na"></span></div><span class="lbl">Schermo</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-luci"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1 2.1h-5c0-.9-.3-1.6-1-2.1A6 6 0 0 1 12 3z"/></svg><span class="dot na"></span></div><span class="lbl">Luci</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-horn"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l9 5V5l-9 5H4z"/><path d="M19 9l2-2M19 15l2 2"/></svg><span class="dot na"></span></div><span class="lbl">Clacson</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-rpm"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 13l3.5-3.5M9 3h6"/></svg><span class="dot na"></span></div><span class="lbl">Giri motore · temp.</span><div class="val">--</div><div class="sub"></div></div></div><div class="panel stato-card" id="c-hbatt"><div class="in"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 2L5 13h5l-1.5 9L17 11h-5l1-9z"/></svg><span class="dot na"></span></div><span class="lbl">Batteria hoverboard</span><div class="val">--</div><div class="sub"></div></div></div></div><div class="safety"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg><span>Acceleratore, freno e sterzo restano <b>sempre manuali</b>: MARK osserva, registra e avvisa — non guida mai il kart.</span></div></section><section class="screen" id="s-collegamenti"><div class="topbar"><div class="wordmark">M<span>A</span>RK<small data-bind="sub">COLLEGAMENTI</small></div><span class="badge cyan" data-bind="source">—</span><div class="status-chips" data-bind="chips"></div></div><div class="conn-main"><div class="panel"><div class="in scrolly" style="justify-content:flex-start"><span class="lbl cyan">Dispositivi attuali</span><div class="conn-list"><div class="conn-row"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><div><div class="nm">Telefono Android sul kart</div><div class="ds">GPS, microfono, schermo orizzontale</div></div><span class="tag ok">● ATTIVO</span></div><div class="conn-row"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="14" r="3.4"/><circle cx="12" cy="7.4" r="1.2"/></svg><div><div class="nm">Cassa Bluetooth</div><div class="ds">Si collega dalle impostazioni Android</div></div><span class="tag warn" id="kSpk">● NON VERIFICABILE</span></div><div class="conn-row"><svg viewBox="0 0 24 24"><path d="M7 8l10 8-5 4V4l5 4L7 16"/></svg><div><div class="nm">Hoverboard Bluetooth</div><div class="ds">Modello e protocollo sconosciuti</div></div><span class="tag warn" id="kHov">● DA VERIFICARE</span></div></div><div class="btns" style="margin-top:calc(var(--u)*.6)"><button class="btn sm cyan" data-act="ble">SCANSIONA BLE · DIAGNOSTICA</button><span class="note">Solo lettura, da fermo.</span></div><div class="blog" id="bleLog"></div><div class="conn-row"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12"/><path d="M9 21h6M12 17v4"/></svg><div><div class="nm">JARVIS sul PC</div><div class="ds">Riceverà giri e telemetria da MARK</div></div><span class="tag warn" id="kJarvis">● FUTURO</span></div><p class="note">Se l'hoverboard usa Bluetooth classico o solo audio, il browser potrebbe non poter leggere i suoi dati: MARK lo dichiara, senza inventare valori.</p></div></div><div class="panel gold"><div class="in scrolly" style="justify-content:flex-start"><span class="lbl gold">Accessori futuri · scheda ESP32 BLE</span><div class="conn-list"><div class="conn-row"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1 2.1h-5c0-.9-.3-1.6-1-2.1A6 6 0 0 1 12 3z"/></svg><div><div class="nm">Luci anteriori e posteriori</div><div class="ds">Relè o MOSFET, fusibile dedicato</div></div><span class="tag future">PREDISPOSTO</span></div><div class="conn-row"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l9 5V5l-9 5H4z"/><path d="M19 9l2-2M19 15l2 2"/></svg><div><div class="nm">Clacson</div><div class="ds">Comando vocale con conferma di stato</div></div><span class="tag future">PREDISPOSTO</span></div><div class="conn-row"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 13l3.5-3.5M9 3h6"/></svg><div><div class="nm">Sensore giri ruota / motore</div><div class="ds">Giri reali al posto di «--»</div></div><span class="tag future">PREDISPOSTO</span></div><div class="conn-row"><svg viewBox="0 0 24 24"><path d="M13 2L5 13h5l-1.5 9L17 11h-5l1-9z"/></svg><div><div class="nm">Tensione batteria · temperatura</div><div class="ds">Lettura sicura, test da banco prima</div></div><span class="tag future">PREDISPOSTO</span></div></div><p class="note">Protocollo semplice MARK ↔ ESP32, con conferma di ricezione e stato reale di ogni accessorio. <b>Oggi nessuno è collegato.</b></p></div></div></div><div class="voicebar quiet" ><div class="mic-chip"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="lbl cyan" data-bind="vstate">Voce</span></div><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="q" data-bind="heard">Dica «Mark, aiuto»</span><span class="arr">→</span><span class="a" data-bind="reply"></span></div></section><section class="screen" id="s-impostazioni"><div class="topbar"><div class="wordmark">M<span>A</span>RK<small data-bind="sub">IMPOSTAZIONI · COMANDI VOCALI</small></div><span class="badge cyan" data-bind="source">—</span><div class="status-chips" data-bind="chips"></div></div><div class="set-main"><div class="panel"><div class="in"><div class="set-list"><div class="set-row" data-act=""><div><div class="nm">Frase di attivazione</div><div class="ds">Esce dallo standby e saluta</div></div><span class="val gold">«Mark, sveglia»</span></div><div class="set-row" data-act="voice"><div><div class="nm">Voce</div><div class="ds">Si rivolge a lei come «signore»</div></div><span class="val" id="iVoice">--</span></div><div class="set-row" data-act="limit"><div><div class="nm">Avviso velocità</div><div class="ds">Tocchi per cambiare la soglia</div></div><div class="slider"><div class="track"><div class="fill" id="iFill"></div><div class="knob" id="iKnob"></div></div><span class="val gold" id="iLimit"></span></div></div><div class="set-row" data-act="sim"><div><div class="nm">Modalità simulazione</div><div class="ds">Dati finti sempre etichettati, mai salvati</div></div><span class="toggle" id="iSim"><i></i></span></div><div class="set-row" data-act="wake"><div><div class="nm">Schermo sempre acceso</div><div class="ds">Wake Lock mentre MARK è attivo</div></div><span class="toggle" id="iWake"><i></i></span></div><div class="set-row" data-act="alerts"><div><div class="nm">Avvisi vocali</div><div class="ds">Velocità, GPS, batteria, record</div></div><span class="toggle" id="iAlerts"><i></i></span></div><div class="set-row" data-act="sync"><div><div class="nm">Sincronizzazione JARVIS (PC)</div><div class="ds">I dati restano sul telefono</div></div><span class="val gold" id="iSync">NON CONFIGURATA</span></div></div></div></div><div class="panel"><div class="in scrolly" style="justify-content:flex-start"><div class="cmd-group"><span class="lbl gold">Attivazione</span><div class="cmd-chips"><span class="cmd gold">Mark, sveglia</span><span class="cmd ">Mark, fermati</span><span class="cmd ">Mark, buonanotte</span><span class="cmd ">Mark, aiuto</span><span class="cmd ">Mark, dashboard</span></div></div><div class="cmd-group"><span class="lbl cyan">Pista · percorso memorizzato</span><div class="cmd-chips"><span class="cmd ">Mark, modalità pista</span><span class="cmd gold">Mark, crea nuova pista</span><span class="cmd ">Mark, inizia registrazione pista</span><span class="cmd ">Mark, chiudi pista</span><span class="cmd gold">Mark, salva pista come [nome]</span><span class="cmd gold">Mark, metti pista [nome]</span><span class="cmd ">Mark, carica pista [nome]</span><span class="cmd ">Mark, elenco piste</span><span class="cmd ">Mark, vai alla partenza</span><span class="cmd ">Mark, inizia sessione</span><span class="cmd ">Mark, nuovo giro</span><span class="cmd ">Mark, pausa sessione</span><span class="cmd ">Mark, riprendi sessione</span><span class="cmd ">Mark, fine sessione</span></div></div><div class="cmd-group"><span class="lbl cyan">Informazioni</span><div class="cmd-chips"><span class="cmd ">Mark, quanto sto andando?</span><span class="cmd ">Mark, tempo ultimo giro?</span><span class="cmd ">Mark, miglior giro?</span><span class="cmd ">Mark, come sto andando?</span><span class="cmd ">Mark, stato kart</span><span class="cmd ">Mark, batteria</span></div></div><div class="cmd-group"><span class="lbl gold">Accessori · non collegati, MARK lo dichiara</span><div class="cmd-chips"><span class="cmd gold">Mark, accendi le luci</span><span class="cmd gold">Mark, spegni le luci</span><span class="cmd gold">Mark, suona il clacson</span></div></div><div class="cmd-group"><span class="lbl cyan">Dati e pannelli</span><div class="cmd-chips"><span class="cmd ">Mark, dati</span><span class="cmd ">Mark, collegamenti</span><span class="cmd ">Mark, impostazioni</span><span class="cmd ">Mark, esporta dati</span><span class="cmd ">Mark, sincronizza dati</span><span class="cmd ">Mark, attiva simulazione</span><span class="cmd ">Mark, disattiva simulazione</span><span class="cmd ">Mark, cambia voce</span><span class="cmd ">Mark, prova audio</span></div></div></div></div></div></section><div class="voicebar quiet" id="toast"><div class="mic-chip"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="lbl cyan" data-bind="vstate">Voce</span></div><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="q" data-bind="heard">Dica «Mark, aiuto»</span><span class="arr">→</span><span class="a" data-bind="reply"></span></div><div class="scan" aria-hidden="true"></div></div><div id="simBanner">SIMULAZIONE</div><div id="standby"><div class="core" style="--s:calc(var(--u)*18)" aria-hidden="true"><div class="ticks"></div><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="orb"></div></div><div class="lbl gold">Standby</div><div class="greeting">Dica <b>«Mark, sveglia»</b></div><div class="lbl" id="sbInfo"></div></div><div id="start" class="show"><div class="t">M<span>A</span>RK</div><div class="core" style="--s:calc(var(--u)*14)" aria-hidden="true"><div class="ticks"></div><div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div><div class="orb"></div></div><div class="g">TOCCA PER ATTIVARE</div><div class="n" id="startNote">Un solo tocco: microfono, GPS, audio, schermo intero. Colleghi prima la cassa Bluetooth. Poi si fa tutto a voce.</div></div><div id="modal"><div class="box" id="modalBox"></div></div><input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden><div class="rotate">Ruoti il telefono in orizzontale</div>
+<script>
+(() => {
+'use strict';
+/* =====================================================================
+   MARK — assistente per go-kart elettrico artigianale
+   Indice: 1 base e archivio · 2 voce · 3 GPS, piste, sessioni
+           4 schermate · 5 comandi · 6 dati, BLE, sincronizzazione
+   REGOLE: nessun dato inventato; la simulazione non viene MAI salvata;
+   nessun comando viene mai scritto su dispositivi Bluetooth;
+   MARK non controlla acceleratore, freno, sterzo o motore.
+
+   SCHEMA DATI (schemaVersion 1)
+   export  { schemaVersion, app, deviceId, exportedAt, source, tracks[], sessions[] }
+   track   { id, name, source, createdAt, updatedAt, points[{lat,lon,alt}],
+             start{lat,lon}, finishLine{a{lat,lon},b{lat,lon},bearingDeg,halfWidthM},
+             direction, lengthM, bestLapMs, bestLapSessionId, bestLapTrace[[m,ms]] }
+   session { schemaVersion, deviceId, sessionId, trackId, trackName, startedAt,
+             endedAt, source:"real"|"simulated", status, laps[], samples[],
+             summary{}, events[] }
+   lap     { number, startedAt, endedAt, durationMs, distanceM, maxSpeedKmh,
+             avgSpeedKmh, deltaFromBestMs, method:"gps"|"voice",
+             complete (false = giro parziale, escluso dal migliore) }
+   sample  { t, lat, lon, speedKmh, accuracyM, headingDeg, altitudeM,
+             accelEstMs2 (stima), lap, paused }
+   ===================================================================== */
+const SCHEMA = 1;
+const $ = id => document.getElementById(id);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+const iso = t => new Date(t || Date.now()).toISOString();
+const pad = n => String(n).padStart(2, '0');
+function fmtLap(ms) {
+  if (ms == null || !isFinite(ms)) return '--:--.--';
+  const c = Math.floor(Math.abs(ms) / 10);
+  return pad(Math.floor(c / 6000)) + ':' + pad(Math.floor(c / 100) % 60) + '.' + pad(c % 100);
+}
+function fmtDur(ms) {
+  if (ms == null) return '--:--';
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600);
+  return (h ? h + ':' : '') + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
+}
+const fmtDelta = ms => ms == null ? '--' : (ms < 0 ? '−' : '+') + (Math.abs(ms) / 1000).toFixed(2);
+function sayTime(ms) {
+  const d = Math.round(ms / 100) / 10, m = Math.floor(d / 60), s = (d - m * 60).toFixed(1).replace('.', ' virgola ');
+  return (m ? m + (m === 1 ? ' minuto e ' : ' minuti e ') : '') + s + ' secondi';
+}
+
+/* ---------- Impostazioni (localStorage) ---------- */
+const ls = {
+  get(k, d) { try { const v = localStorage.getItem('mark.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('mark.' + k, JSON.stringify(v)); return true; } catch { return false; } }
+};
+const cfg = Object.assign({ limit: 30, wake: true, alerts: true, voiceURI: '', syncUrl: '', syncToken: '', syncOn: false, bleExtra: '' }, ls.get('cfg', {}));
+const saveCfg = () => ls.set('cfg', cfg);
+let deviceId = ls.get('deviceId', null);
+if (!deviceId) { deviceId = 'mark-' + uid(); ls.set('deviceId', deviceId); }
+
+/* ---------- Archivio: IndexedDB, poi localStorage, poi solo memoria ---------- */
+const DB = {
+  db: null, mode: 'memoria', mem: { tracks: {}, sessions: {} },
+  async open() {
+    try {
+      this.db = await new Promise((ok, ko) => {
+        const r = indexedDB.open('mark', 1);
+        r.onupgradeneeded = () => {
+          r.result.createObjectStore('tracks', { keyPath: 'id' });
+          r.result.createObjectStore('sessions', { keyPath: 'sessionId' });
+        };
+        r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); r.onblocked = () => ko(new Error('bloccato'));
+      });
+      this.mode = 'IndexedDB';
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    } catch {
+      this.mode = ls.set('probe', 1) ? 'localStorage' : 'memoria';
+      if (this.mode === 'localStorage') this.mem = ls.get('store', this.mem);
+    }
+  },
+  _tx(store, mode, fn) {
+    return new Promise((ok, ko) => {
+      const tx = this.db.transaction(store, mode), req = fn(tx.objectStore(store));
+      tx.oncomplete = () => ok(req.result); tx.onerror = tx.onabort = () => ko(tx.error);
+    });
+  },
+  async all(store) { return this.db ? this._tx(store, 'readonly', s => s.getAll()) : Object.values(this.mem[store]); },
+  async put(store, obj) {
+    if (obj.source === 'simulated') return;            // mai salvare la simulazione
+    try {
+      if (this.db) return await this._tx(store, 'readwrite', s => s.put(obj));
+      this.mem[store][obj.id || obj.sessionId] = obj;
+      if (this.mode === 'localStorage' && !ls.set('store', this.mem)) throw new Error('memoria piena');
+    } catch (e) { alertOnce('storage', 'Attenzione signore, non riesco a salvare i dati.'); console.error(e); }
+  },
+  async del(store, id) {
+    if (this.db) return this._tx(store, 'readwrite', s => s.delete(id));
+    delete this.mem[store][id];
+    if (this.mode === 'localStorage') ls.set('store', this.mem);
+  }
+};
+/* =================== 2. VOCE =================== */
+const V = {
+  rec: null, want: false, state: 'off', speaking: false, muteUntil: 0, queue: 0,
+  voices: [], heard: '', reply: '', toastT: 0, err: '', gen: 0, delay: 300
+};
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const TTS = 'speechSynthesis' in window ? window.speechSynthesis : null;
+
+function italianVoices() { return V.voices.filter(v => /^it([-_]|$)/i.test(v.lang)); }
+function bestVoice() {
+  const it = italianVoices();
+  if (!it.length) return null;
+  const chosen = it.find(v => v.voiceURI === cfg.voiceURI);
+  if (chosen) return chosen;
+  // Il browser non dichiara il sesso della voce: si riconoscono i nomi maschili noti
+  const male = /(diego|cosimo|luca|giorgio|paolo|rinaldo|calimero|gianni|male(?!.*female)|maschile|uomo|itd|itc)/i;
+  return it.find(v => male.test(v.name + ' ' + v.voiceURI) && !/female|femm/i.test(v.name)) || it.find(v => v.localService) || it[0];
+}
+if (TTS) { const load = () => { V.voices = TTS.getVoices(); }; load(); TTS.addEventListener?.('voiceschanged', load); }
+
+function setVState(s) {
+  V.state = s;
+  const names = { off: 'Voce spenta', listen: 'Ascolto', think: 'Elaboro', speak: 'Rispondo', standby: 'Standby', denied: 'Mic negato', none: 'Mic assente' };
+  $$('[data-bind=vstate]').forEach(e => e.textContent = names[s] || 'Voce');
+  $$('.voicebar').forEach(e => e.classList.toggle('quiet', !(s === 'speak' || s === 'think')));
+}
+const idleState = () => !SR ? 'none' : V.err === 'denied' ? 'denied' : App.standby ? 'standby' : V.rec ? 'listen' : 'off';
+
+function showVoice(heard, reply) {
+  if (heard != null) V.heard = '«' + heard + '»';
+  if (reply != null) V.reply = reply ? '«' + reply + '»' : '';
+  $$('[data-bind=heard]').forEach(e => e.textContent = V.heard || 'Dica «Mark, aiuto»');
+  $$('[data-bind=reply]').forEach(e => e.textContent = V.reply);
+  if (!['dashboard', 'collegamenti', 'accensione', 'online', 'scelta-pista'].includes(App.screen)) {
+    $('toast').classList.add('show'); clearTimeout(V.toastT);
+    V.toastT = setTimeout(() => $('toast').classList.remove('show'), 5000);
+  }
+}
+
+/* Parla. opts.queue = accoda senza interrompere; opts.silentText = non mostrare */
+function say(text, opts = {}) {
+  if (!opts.silentText) showVoice(null, text);
+  if (!TTS) { setVState(idleState()); return; }
+  if (!opts.queue) { TTS.cancel(); V.queue = 0; V.gen++; }
+  const gen = V.gen, u = new SpeechSynthesisUtterance(text), v = bestVoice();
+  if (v) u.voice = v;
+  u.lang = 'it-IT'; u.pitch = 0.8; u.rate = opts.rate || 1.0;
+  V.saying = opts.queue ? (V.saying || '') + ' ' + text : text;
+  V.queue++; V.speaking = true; setVState('speak');
+  let done = false;
+  const end = () => {
+    if (done || gen !== V.gen) return;
+    done = true; V.queue--;
+    if (V.queue <= 0) { V.speaking = false; V.muteUntil = Date.now() + 700; setVState(idleState()); }
+  };
+  u.onend = end; u.onerror = end;
+  setTimeout(end, 2500 + text.length * 110);      // Android a volte non segnala la fine
+  TTS.speak(u);
+}
+function shutUp() { V.gen++; V.queue = 0; V.speaking = false; V.muteUntil = 0; TTS?.cancel(); setVState(idleState()); }
+
+/* Riconoscimento continuo con riavvio automatico */
+function startRecognition() {
+  if (!SR) { V.err = 'none'; setVState('none'); return; }
+  V.want = true;
+  if (V.rec || document.hidden) return;
+  const r = new SR();
+  r.lang = 'it-IT'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
+  r.onstart = () => { V.err = ''; if (!V.speaking) setVState(idleState()); };
+  r.onresult = ev => {
+    V.delay = 300;
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const res = ev.results[i];
+      const alts = Array.from(res).map(a => a.transcript);
+      onSpeech(alts, res.isFinal);
+    }
+  };
+  r.onerror = ev => {
+    if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+      V.want = false; V.err = 'denied'; setVState('denied');
+      showVoice(null, 'Microfono negato: abiliti il permesso nelle impostazioni del sito.');
+    } else if (ev.error === 'network') { V.delay = 4000; V.err = 'network'; showVoice(null, 'Riconoscimento vocale senza rete.'); }
+    else if (ev.error === 'audio-capture') { V.delay = 4000; V.err = 'capture'; }
+    else if (ev.error === 'language-not-supported') { V.want = false; V.err = 'none'; setVState('none'); }
+  };
+  r.onend = () => {
+    if (V.rec !== r) return;
+    V.rec = null;
+    if (V.want && !document.hidden) setTimeout(startRecognition, V.delay);
+    if (!V.speaking) setVState(idleState());
+  };
+  V.rec = r;
+  try { r.start(); } catch { V.rec = null; setTimeout(startRecognition, 1500); }
+}
+/* =================== 3. GPS, PISTE, SESSIONI =================== */
+const App = {
+  started: false, standby: false, screen: 'accensione', sim: false,
+  tracks: [], sessions: [], track: null,       // pista selezionata
+  session: null,  // sessione attiva
+  lastSession: null, record: null, pending: null, // registrazione / pista da salvare
+  guide: null, dialog: null, page: 0
+};
+const GPS = { fix: null, prev: null, watch: null, error: '', lastAt: 0, speed: null, heading: null, goodSince: 0, hadFix: false };
+const source = () => App.sim ? 'simulated' : 'real';
+const gpsAge = () => GPS.fix ? Date.now() - GPS.lastAt : Infinity;
+const gpsOk = (max = 25) => gpsAge() < 5000 && GPS.fix.acc <= max;
+
+/* ---------- Geometria (piano locale in metri) ---------- */
+const R = 6371000, rad = Math.PI / 180;
+const toXY = (p, o) => ({ x: (p.lon - o.lon) * rad * R * Math.cos(o.lat * rad), y: (p.lat - o.lat) * rad * R });
+const fromXY = (x, y, o) => ({ lat: o.lat + y / R / rad, lon: o.lon + x / (R * Math.cos(o.lat * rad)) / rad });
+const dist = (a, b) => { const q = toXY(b, a); return Math.hypot(q.x, q.y); };
+const bearing = (a, b) => { const q = toXY(b, a); return (Math.atan2(q.x, q.y) / rad + 360) % 360; };
+const pathLen = pts => pts.reduce((s, p, i) => i ? s + dist(pts[i - 1], p) : 0, 0);
+const compass = d => ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'][Math.round(d / 45) % 8];
+
+/* ---------- Lettura GPS ---------- */
+function startGPS() {
+  if (GPS.watch != null) return;
+  if (!navigator.geolocation) { GPS.error = 'non supportato'; return; }
+  GPS.watch = navigator.geolocation.watchPosition(pos => {
+    if (App.sim) return;
+    const c = pos.coords;
+    onFix({ t: Date.now(), lat: c.latitude, lon: c.longitude, acc: c.accuracy,
+      speed: c.speed, heading: c.heading, alt: c.altitude });
+  }, err => {
+    GPS.error = err.code === 1 ? 'permesso negato' : err.code === 2 ? 'posizione non disponibile' : 'in attesa del segnale';
+    if (err.code === 1) { alertOnce('gpsDenied', 'Signore, il permesso di posizione è negato.'); GPS.watch = null; }
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+}
+
+function onFix(f) {
+  const prev = GPS.fix;
+  const dt = prev ? (f.t - prev.t) / 1000 : 0;
+  // scarta salti impossibili per un kart (oltre 90 km/h) finché il segnale è recente
+  if (prev && dt > 0 && dt < 5 && dist(prev, f) > 25 * dt + f.acc + prev.acc) return;
+  let v = (f.speed != null && f.speed >= 0) ? f.speed * 3.6 : null;
+  if (v == null && prev && dt >= 0.5 && dt < 5) {
+    const d = dist(prev, f);
+    v = d < Math.min(f.acc, 8) * 0.4 ? 0 : d / dt * 3.6;
+  }
+  if (v != null && v < 1.2) v = 0;
+  f.speedKmh = f.acc <= 40 ? v : null;
+  f.accel = (prev && f.speedKmh != null && prev.speedKmh != null && dt >= 0.5 && dt < 5)
+    ? +(((f.speedKmh - prev.speedKmh) / 3.6) / dt).toFixed(2) : null;
+  if (f.heading == null || isNaN(f.heading)) f.heading = (prev && dist(prev, f) > 3) ? bearing(prev, f) : null;
+  if (f.heading != null && f.speedKmh > 2.5) GPS.heading = f.heading;
+  GPS.prev = prev; GPS.fix = f; GPS.lastAt = f.t; GPS.speed = f.speedKmh; GPS.error = ''; GPS.hadFix = true;
+
+  recordPoint(f);
+  guideStep(f);
+  sessionStep(f);
+  speedAlert(f);
+  updateScreen();
+}
+
+/* ---------- Avvisi: una volta sola, poi si riarmano ---------- */
+const alerted = {};
+function alertOnce(key, text, cooldown = 1e12) {
+  if (alerted[key] && Date.now() - alerted[key] < cooldown) return;
+  alerted[key] = Date.now();
+  if (cfg.alerts && App.started && !App.standby) say(text); else showVoice(null, text);
+}
+const rearm = k => { delete alerted[k]; };
+let overSpeed = false, lastSpeedWarn = 0;
+function speedAlert(f) {
+  if (f.speedKmh == null || f.acc > 20) return;
+  if (!overSpeed && f.speedKmh > cfg.limit) {
+    overSpeed = true;
+    if (cfg.alerts && !App.standby && Date.now() - lastSpeedWarn > 20000) { lastSpeedWarn = Date.now(); say('Velocità, signore.'); logEvent('speed_limit', { speedKmh: +f.speedKmh.toFixed(1), limit: cfg.limit }); }
+  } else if (f.speedKmh < cfg.limit - 2) overSpeed = false;
+}
+function watchdog() {
+  if (!App.started) return;
+  const bad = gpsAge() > 6000 || (GPS.fix && GPS.fix.acc > 25);
+  if (bad && GPS.hadFix && (App.session || App.record || App.guide)) alertOnce('gps', gpsAge() > 6000 ? 'GPS perso, signore.' : 'GPS impreciso, signore.', 90000);
+  if (!bad) { GPS.goodSince = GPS.goodSince || Date.now(); if (Date.now() - GPS.goodSince > 10000) rearm('gps'); } else GPS.goodSince = 0;
+}
+
+/* ---------- Registrazione di una nuova pista ---------- */
+function startRecording() {
+  if (!gpsOk(15)) return say(GPS.fix && gpsAge() < 5000 ? `GPS ancora impreciso, più o meno ${Math.round(GPS.fix.acc)} metri. Attenda, signore.` : 'Non ho ancora il GPS, signore.');
+  const f = GPS.fix;
+  App.guide = null; App.pending = null;
+  App.record = { start: { lat: f.lat, lon: f.lon }, points: [{ lat: f.lat, lon: f.lon, alt: f.alt ?? null }], length: 0, far: 0, source: source() };
+  show('registra-pista');
+  say('Registro, signore. Faccia un giro completo e torni qui.');
+}
+function recordPoint(f) {
+  const r = App.record;
+  if (!r || f.acc > 20) return;
+  const last = r.points[r.points.length - 1], d = dist(last, f), ds = dist(r.start, f);
+  r.far = Math.max(r.far, ds);
+  if (d < 2.5) return;
+  r.points.push({ lat: f.lat, lon: f.lon, alt: f.alt ?? null }); r.length += d;
+  const closeR = Math.max(7, Math.min(12, f.acc * 1.3));
+  if (r.length > 60 && r.far > 20 && ds <= closeR) closeTrack();
+}
+function closeTrack(manual) {
+  const r = App.record;
+  if (!r) return say('Non sto registrando nessuna pista, signore.');
+  const ds = GPS.fix ? dist(r.start, GPS.fix) : Infinity;
+  if (manual && ds > 18) return say(`Mancano ${Math.round(ds)} metri alla partenza, signore.`);
+  if (r.length < 40 || r.far < 12) return say('Il percorso è troppo corto per essere una pista, signore.');
+  // togli gli ultimi punti già sovrapposti alla partenza, poi chiudi sul punto iniziale
+  const pts = r.points.slice();
+  while (pts.length > 10 && dist(pts[pts.length - 1], r.start) < 3) pts.pop();
+  pts.push({ ...pts[0] });
+  App.pending = buildTrack(pts, r.source);
+  App.record = null;
+  if (App.pending.source === 'real') ls.set('pending', App.pending);
+  App.dialog = { type: 'name', until: Date.now() + 45000 };
+  updateScreen();
+  say('Pista chiusa. Come vuole chiamarla, signore?');
+}
+function buildTrack(points, src) {
+  const start = { lat: points[0].lat, lon: points[0].lon };
+  const ahead = points.find(p => dist(start, p) >= 8) || points[1];
+  const behind = [...points].reverse().find(p => dist(start, p) >= 8) || start;
+  // direzione di marcia sul traguardo: dal punto appena prima a quello appena dopo
+  const dir = bearing(behind, ahead), half = 14, o = start;
+  const px = Math.cos(dir * rad) * half, py = -Math.sin(dir * rad) * half;
+  let area = 0; const xy = points.map(p => toXY(p, o));
+  for (let i = 0; i < xy.length - 1; i++) area += xy[i].x * xy[i + 1].y - xy[i + 1].x * xy[i].y;
+  return {
+    id: uid(), name: '', source: src, createdAt: iso(), updatedAt: iso(), points, start,
+    finishLine: { a: fromXY(-px, -py, o), b: fromXY(px, py, o), bearingDeg: +dir.toFixed(1), halfWidthM: half },
+    direction: area < 0 ? 'orario' : 'antiorario', lengthM: Math.round(pathLen(points)),
+    bestLapMs: null, bestLapSessionId: null, bestLapTrace: null
+  };
+}
+
+/* ---------- Ricerca pista per nome (tollera errori del riconoscimento) ---------- */
+const NUMS = { uno: '1', una: '1', due: '2', tre: '3', quattro: '4', cinque: '5', sei: '6', sette: '7', otto: '8', nove: '9', dieci: '10' };
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).map(w => NUMS[w] || w).join(' ');
+function lev(a, b) {
+  let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i];
+    for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1]));
+    p = c;
+  }
+  return p[b.length];
+}
+const visibleTracks = () => App.tracks.filter(t => App.sim || t.source !== 'simulated').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+function findTrack(name) {
+  const n = norm(name); if (!n) return null;
+  const list = visibleTracks();
+  const exact = list.find(t => norm(t.name) === n); if (exact) return exact;
+  const part = list.filter(t => norm(t.name).includes(n) || n.includes(norm(t.name)));
+  if (part.length === 1) return part[0];
+  const scored = list.map(t => [lev(norm(t.name), n) / Math.max(n.length, norm(t.name).length), t]).sort((a, b) => a[0] - b[0]);
+  return scored[0] && scored[0][0] <= 0.25 && (!scored[1] || scored[1][0] - scored[0][0] > 0.08) ? scored[0][1] : null;
+}
+const persistTrack = t => { t.updatedAt = iso(); return DB.put('tracks', t); };
+
+function savePending(name) {
+  const t = App.pending;
+  if (!t) return say(App.record ? 'Prima chiuda il percorso, signore.' : 'Non c\'è nessuna pista nuova da salvare, signore.');
+  name = name.trim().slice(0, 40);
+  if (!name) return say('Non ho capito il nome, signore.');
+  if (visibleTracks().some(x => norm(x.name) === norm(name))) return say('Esiste già una pista con questo nome, signore. Ne scelga un altro.');
+  t.name = name[0].toUpperCase() + name.slice(1);
+  App.tracks.push(t); App.pending = null; App.dialog = null; ls.set('pending', null);
+  persistTrack(t); queueSync();
+  selectTrack(t, `Pista ${t.name} salvata, ${t.lengthM} metri.`);
+}
+function selectTrack(t, intro) {
+  if (App.session) return say('Prima termini la sessione, signore.');
+  App.track = t; App.record = null;
+  if (t.source === 'real') ls.set('trackId', t.id);
+  if (App.sim) { Sim.reset(true); Sim.step(); }
+  startGuide(intro || `Pista ${t.name} caricata.`);
+}
+
+/* ---------- Guida alla partenza e conto alla rovescia ---------- */
+function startGuide(intro) {
+  const t = App.track;
+  if (!t) return say('Prima carichi una pista, signore.');
+  cancelGuide();
+  App.guide = { phase: 'nav', stillSince: 0, count: null, timers: [] };
+  show('partenza');
+  const d = GPS.fix ? dist(GPS.fix, t.start) : null;
+  say((intro || '') + (d == null ? ' Attendo il GPS, signore.' : d > 12 ? ` La partenza è a ${Math.round(d)} metri.` : ''));
+}
+function cancelGuide() { App.guide?.timers.forEach(clearTimeout); App.guide = null; }
+function guideStep(f) {
+  const g = App.guide, t = App.track;
+  if (!g || !t || f.acc > 25) return;
+  const d = dist(f, t.start), near = Math.max(7, Math.min(12, f.acc));
+  if (g.phase === 'count') {
+    if (d > near + 10 || f.speedKmh > 6) {
+      g.timers.forEach(clearTimeout); g.phase = 'nav'; g.count = null; g.stillSince = 0;
+      say('Falsa partenza, signore. Torni sulla linea.');
+    }
+    return;
+  }
+  if (d <= near && (f.speedKmh ?? 0) < 4) {
+    g.stillSince = g.stillSince || f.t;
+    if (f.t - g.stillSince >= 1500) countdown();
+  } else g.stillSince = 0;
+}
+/* il controllo gira anche se il GPS non manda nuovi punti da fermo */
+function guideTick() { const g = App.guide; if (g && g.phase === 'nav' && g.stillSince && Date.now() - g.stillSince >= 1500 && gpsAge() < 8000) countdown(); }
+function countdown() {
+  const g = App.guide;
+  g.phase = 'count'; g.count = -1; show('partenza'); updateScreen();
+  say('Sei arrivato, signore. Al mio 3 si parte.');
+  const at = (ms, fn) => g.timers.push(setTimeout(fn, ms));
+  ['3', '2', '1'].forEach((n, i) => at(3800 + i * 1000, () => { g.count = i; updateScreen(); say(n, { rate: 1.1 }); }));
+  at(6800, () => { g.count = 3; updateScreen(); App.guide = null; beginSession(); say('Via!', { rate: 1.2 }); setTimeout(() => { if (App.screen === 'partenza') show('pista'); }, 900); });
+}
+
+/* ---------- Sessione e giri ---------- */
+function beginSession() {
+  if (App.session) return;
+  const now = Date.now(), t = App.track;
+  App.session = {
+    schemaVersion: SCHEMA, deviceId, sessionId: uid(), trackId: t?.id || null, trackName: t?.name || null,
+    startedAt: iso(now), endedAt: null, source: source(), status: 'active', laps: [], samples: [], summary: {}, events: [],
+    live: { t0: now, pausedMs: 0, pauseAt: null, dist: 0, max: null, movingMs: 0, movingDist: 0, last: null, lapT0: now, lapPaused: 0, lapDist: 0, lapMax: 0, trace: [[0, 0]], lastCross: now, savedAt: now }
+  };
+  logEvent('session_start', { track: t?.name || null });
+  if (GPS.fix && gpsAge() < 3000) App.session.live.last = GPS.fix;
+  requestWake();
+  if (!t) show('dashboard');
+  persistSession();
+}
+function logEvent(type, data) { App.session?.events.push({ t: iso(), type, ...data }); }
+const elapsed = s => { const L = s.live; return (L.pauseAt || Date.now()) - L.t0 - L.pausedMs; };
+const lapElapsed = s => { const L = s.live; return (L.pauseAt || Date.now()) - L.lapT0 - L.lapPaused; };
+/* il "migliore" considera solo i giri completi (un giro chiuso a voce a metà pista non conta) */
+const sessionBest = s => { const l = s.laps.filter(x => x.complete !== false); return l.length ? Math.min(...l.map(x => x.durationMs)) : null; };
+function bestRef() { const s = App.session; const a = App.track?.bestLapMs, b = s && sessionBest(s); return a == null ? b : b == null ? a : Math.min(a, b); }
+
+function sessionStep(f) {
+  const s = App.session; if (!s) return;
+  const L = s.live, paused = !!L.pauseAt;
+  s.samples.push({ t: iso(f.t), lat: +f.lat.toFixed(7), lon: +f.lon.toFixed(7), speedKmh: f.speedKmh == null ? null : +f.speedKmh.toFixed(2),
+    accuracyM: +f.acc.toFixed(1), headingDeg: f.heading == null ? null : Math.round(f.heading), altitudeM: f.alt == null ? null : +f.alt.toFixed(1),
+    accelEstMs2: f.accel, lap: s.laps.length + 1, paused });
+  if (paused || f.acc > 25) return;
+  const p = L.last; L.last = f;
+  if (!p) return;
+  const dt = f.t - p.t, d = dist(p, f);
+  // il rumore GPS da fermo non deve accumulare distanza
+  const moving = f.speedKmh != null ? f.speedKmh >= 2 : d > Math.max(3, f.acc * 0.6);
+  if (moving) { L.dist += d; L.lapDist += d; if (dt < 5000) { L.movingMs += dt; L.movingDist += d; } L.trace.push([+L.lapDist.toFixed(1), f.t - L.lapT0 - L.lapPaused]); }
+  if (f.speedKmh != null && f.acc <= 20) { L.max = Math.max(L.max ?? 0, f.speedKmh); L.lapMax = Math.max(L.lapMax, f.speedKmh); }
+  if (dt < 6000) detectCrossing(p, f);
+  if (Date.now() - L.savedAt > 5000) persistSession();
+}
+
+/* Attraversamento del traguardo: segno, direzione, larghezza, tempo minimo,
+   distanza minima e interpolazione del tempo tra due punti GPS. */
+function detectCrossing(p, f) {
+  const t = App.track, s = App.session, L = s.live;
+  if (!t) return;
+  const b = t.finishLine.bearingDeg * rad, ux = Math.sin(b), uy = Math.cos(b);
+  const a = toXY(p, t.start), c = toXY(f, t.start);
+  const s0 = a.x * ux + a.y * uy, s1 = c.x * ux + c.y * uy;
+  if (!(s0 < 0 && s1 >= 0)) return;                       // solo nel senso di marcia
+  const k = s0 / (s0 - s1);
+  const lat = Math.abs((a.x + (c.x - a.x) * k) * uy - (a.y + (c.y - a.y) * k) * ux);
+  if (lat > t.finishLine.halfWidthM) return;
+  const tc = p.t + (f.t - p.t) * k;
+  const minLap = Math.max(8000, t.lengthM / 14 * 1000);   // 50 km/h di media è il limite credibile
+  const lapMs = tc - L.lapT0 - L.lapPaused;
+  const afterVoice = L.lastMethod === 'voice';
+  if (lapMs < (afterVoice ? 8000 : minLap) || tc - L.lastCross < 8000 || L.lapDist < t.lengthM * (afterVoice ? 0.25 : 0.6)) return;
+  closeLap('gps', tc);
+}
+function closeLap(method, at = Date.now()) {
+  const s = App.session;
+  if (!s) return say('Non c\'è una sessione attiva, signore.');
+  const L = s.live;
+  if (L.pauseAt) return say('La sessione è in pausa, signore.');
+  const ms = Math.round(at - L.lapT0 - L.lapPaused);
+  if (ms < 3000) return say('Giro troppo breve, signore.');
+  const prevBest = bestRef(), n = s.laps.length + 1;
+  const complete = !App.track || L.lapDist >= App.track.lengthM * 0.75;
+  const lap = { number: n, startedAt: iso(L.lapT0), endedAt: iso(at), durationMs: ms, distanceM: Math.round(L.lapDist),
+    maxSpeedKmh: +L.lapMax.toFixed(1), avgSpeedKmh: +(L.lapDist / ms * 3600).toFixed(1), deltaFromBestMs: prevBest == null || !complete ? null : ms - prevBest, method, complete };
+  s.laps.push(lap);
+  const t = App.track;
+  // il record della pista vale solo per giri reali e completi (almeno 75% della lunghezza)
+  const valid = t && complete;
+  const record = prevBest != null && ms < prevBest && complete;
+  if (valid && (t.bestLapMs == null || ms < t.bestLapMs) && (s.source === 'real' || t.source === 'simulated')) {
+    t.bestLapMs = ms; t.bestLapSessionId = s.sessionId; t.bestLapTrace = L.trace.concat([[+L.lapDist.toFixed(1), ms]]); persistTrack(t);
+  }
+  logEvent('lap', { number: n, durationMs: ms, method, newBest: record });
+  Object.assign(L, { lapT0: at, lapPaused: 0, lapDist: 0, lapMax: 0, trace: [[0, 0]], lastCross: at, lastMethod: method });
+  persistSession(); updateScreen();
+  if (record) say(`Nuovo miglior giro, signore. ${sayTime(ms)}.`);
+  else say(`Giro ${n}, ${sayTime(ms)}.`);
+}
+function liveDelta() {
+  const s = App.session, t = App.track;
+  if (!s || !t?.bestLapTrace) return null;
+  const d = s.live.lapDist, tr = t.bestLapTrace;
+  if (d < 10) return null;
+  for (let i = 1; i < tr.length; i++) if (tr[i][0] >= d) {
+    const [d0, t0] = tr[i - 1], [d1, t1] = tr[i];
+    return lapElapsed(s) - (t0 + (t1 - t0) * (d - d0) / ((d1 - d0) || 1));
+  }
+  return null;
+}
+function pauseSession(on) {
+  const s = App.session;
+  if (!s) return say('Non c\'è una sessione attiva, signore.');
+  const L = s.live, now = Date.now();
+  if (on) { if (L.pauseAt) return say('È già in pausa, signore.'); L.pauseAt = now; s.status = 'paused'; logEvent('pause'); say('Sessione in pausa.'); }
+  else {
+    if (!L.pauseAt) return say('La sessione è già attiva, signore.');
+    const d = now - L.pauseAt; L.pausedMs += d; L.lapPaused += d; L.pauseAt = null; L.last = null; s.status = 'active'; logEvent('resume'); say('Riprendiamo, signore.');
+  }
+  persistSession(); updateScreen();
+}
+function summarize(s) {
+  const L = s.live, ms = elapsed(s), laps = s.laps, best = sessionBest(s);
+  laps.forEach(l => l.deltaFromBestMs = best == null || l.complete === false ? null : l.durationMs - best);
+  const full = laps.filter(l => l.complete !== false);
+  const avg = full.length ? Math.round(full.reduce((a, l) => a + l.durationMs, 0) / full.length) : null;
+  return {
+    durationMs: ms, pausedMs: L.pausedMs + (L.pauseAt ? Date.now() - L.pauseAt : 0), movingMs: L.movingMs, distanceM: Math.round(L.dist),
+    totalLaps: laps.length, bestLapMs: best, bestLapNumber: full.find(l => l.durationMs === best)?.number ?? null, avgLapMs: avg,
+    lapStdDevMs: full.length > 1 ? Math.round(Math.sqrt(full.reduce((a, l) => a + (l.durationMs - avg) ** 2, 0) / full.length)) : null,
+    maxSpeedKmh: L.max == null ? null : +L.max.toFixed(1),
+    avgSpeedKmh: ms > 0 ? +(L.dist / ms * 3600).toFixed(1) : null,
+    movingAvgSpeedKmh: L.movingMs > 0 ? +(L.movingDist / L.movingMs * 3600).toFixed(1) : null,
+    trackLengthM: App.track?.lengthM ?? null
+  };
+}
+/* confronto con la sessione precedente sulla stessa pista, utile a JARVIS */
+function compare(s) {
+  if (!s.trackId) return null;
+  const prev = App.sessions.filter(x => x.sessionId !== s.sessionId && x.trackId === s.trackId && x.source === s.source && x.endedAt && x.startedAt < s.startedAt)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+  if (!prev) return null;
+  const diff = k => (s.summary[k] != null && prev.summary[k] != null) ? +(s.summary[k] - prev.summary[k]).toFixed(1) : null;
+  return { previousSessionId: prev.sessionId, bestLapDiffMs: diff('bestLapMs'), avgLapDiffMs: diff('avgLapMs'), avgSpeedDiffKmh: diff('avgSpeedKmh') };
+}
+function persistSession() {
+  const s = App.session; if (!s) return;
+  s.live.savedAt = Date.now(); s.summary = summarize(s);
+  DB.put('sessions', s);
+}
+function endSession() {
+  const s = App.session;
+  if (!s) return say('Non c\'è una sessione attiva, signore.');
+  logEvent('session_end');
+  s.summary = summarize(s); s.summary.comparison = compare(s);
+  s.endedAt = iso(); s.status = 'completed'; delete s.live;
+  App.session = null; App.lastSession = s;
+  App.sessions = App.sessions.filter(x => x.sessionId !== s.sessionId).concat(s);
+  DB.put('sessions', s).then(queueSync);
+  const m = s.summary;
+  let txt = `Sessione terminata. ${m.totalLaps} ${m.totalLaps === 1 ? 'giro' : 'giri'}, ${(m.distanceM / 1000).toFixed(2).replace('.', ' virgola ')} chilometri.`;
+  if (m.bestLapMs) txt += ` Miglior giro ${sayTime(m.bestLapMs)}.`;
+  const c = m.comparison;
+  if (c?.bestLapDiffMs != null) txt += c.bestLapDiffMs < 0 ? ' È migliorato rispetto alla volta scorsa.' : ' La volta scorsa era più veloce.';
+  if (s.source === 'simulated') txt += ' Era una simulazione: non salvata.';
+  show('dati'); say(txt);
+}
+
+/* ---------- SIMULAZIONE: separata, evidente, mai salvata ---------- */
+const Sim = {
+  timer: null, s: 0, path: null, len: 0, t: 0,
+  base: { lat: 41.9, lon: 12.5 },   // punto fittizio
+  reset(atStart) {
+    this.path = App.track ? App.track.points : Array.from({ length: 73 }, (_, i) => {
+      const a = i / 72 * 2 * Math.PI; return fromXY(45 * Math.sin(a), 28 * (1 - Math.cos(a)), this.base);
+    });
+    this.len = pathLen(this.path); this.s = atStart ? 0 : this.len * 0.0001; this.t = 0;
+    GPS.fix = null; GPS.prev = null;
+  },
+  at(s) {
+    let d = ((s % this.len) + this.len) % this.len;
+    for (let i = 1; i < this.path.length; i++) {
+      const a = this.path[i - 1], b = this.path[i], l = dist(a, b);
+      if (d <= l) { const k = l ? d / l : 0; return { lat: a.lat + (b.lat - a.lat) * k, lon: a.lon + (b.lon - a.lon) * k, h: bearing(a, b) }; }
+      d -= l;
+    }
+    return { ...this.path[0], h: 0 };
+  },
+  step() {
+    // in guida, registrazione o sessione il kart finto si muove; altrimenti sta fermo
+    const drive = App.record || (App.session && !App.session.live.pauseAt);
+    this.t += 0.5;
+    const v = drive ? Math.max(0, 5 + 2 * Math.sin(this.t / 7) + Math.sin(this.t / 2.3)) : 0;
+    this.s += v * 0.5;
+    const p = this.at(this.s);
+    onFix({ t: Date.now(), lat: p.lat, lon: p.lon, acc: 3, speed: v, heading: p.h, alt: null });
+  },
+  set(on) {
+    if (on === App.sim) return say(on ? 'La simulazione è già attiva, signore.' : 'La simulazione è già spenta, signore.');
+    if (App.session || App.record) return say('Prima termini la sessione o la registrazione, signore.');
+    cancelGuide(); App.sim = on; App.pending = null; App.dialog = null;
+    Object.assign(GPS, { fix: null, prev: null, speed: null, heading: null, lastAt: 0, hadFix: false });
+    document.body.classList.toggle('sim', on);
+    if (on) { this.reset(true); this.timer = setInterval(() => this.step(), 500); this.step(); }
+    else {
+      clearInterval(this.timer);
+      App.tracks = App.tracks.filter(t => t.source !== 'simulated');
+      App.sessions = App.sessions.filter(s => s.source !== 'simulated');
+      App.lastSession = latestSession();
+      if (App.track?.source === 'simulated') App.track = null;
+    }
+    if (['partenza', 'registra-pista'].includes(App.screen)) show('dashboard');
+    updateScreen();
+    say(on ? 'Simulazione attiva, signore. I dati sono finti e non verranno salvati.' : 'Simulazione disattivata. Torno ai dati reali.');
+  }
+};
+const latestSession = () => [...App.sessions].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] || null;
+/* =================== 4. SCHERMATE =================== */
+const HW = { batt: null, charging: false, wake: null, ble: null, bleState: 'DA VERIFICARE', mic: null, spkLost: false, ttsOk: !!TTS };
+
+function show(name) {
+  App.screen = name;
+  $$('.screen').forEach(s => s.classList.toggle('active', s.id === 's-' + name));
+  if (['dashboard', 'collegamenti', 'online', 'accensione', 'scelta-pista'].includes(name)) $('toast').classList.remove('show');
+  updateScreen();
+}
+const text = (id, v) => { const e = $(id); if (e && e.textContent !== String(v)) e.textContent = v; };
+const html = (el, v) => { if (el && el._h !== v) { el._h = v; el.innerHTML = v; } };
+const chip = (label, dot, gold) => `<span class="chip${gold ? ' gold' : ''}">${dot ? `<span class="dot ${dot}"></span>` : ''}${esc(label)}</span>`;
+const kmh = v => v == null ? '--' : v.toFixed(1);
+
+function gpsLabel() {
+  if (GPS.fix && gpsAge() < 5000) return `GPS ±${Math.round(GPS.fix.acc)} m`;
+  return 'GPS ASSENTE';
+}
+const gpsDot = () => gpsAge() >= 5000 ? 'off' : GPS.fix.acc > 25 ? 'warn' : 'ok';
+const micChip = () => chip(V.rec ? 'IN ASCOLTO' : V.err === 'denied' ? 'MIC NEGATO' : !SR ? 'MIC NON SUPPORTATO' : 'MIC IN PAUSA', V.rec ? 'ok pulse' : 'off');
+const battChip = () => chip(HW.batt == null ? 'BATT. --' : `BATTERIA ${HW.batt}%`, HW.batt == null ? 'na' : HW.batt <= 20 ? 'off' : 'ok');
+
+function updateChips() {
+  const sc = $('s-' + App.screen); if (!sc) return;
+  const badge = sc.querySelector('[data-bind=source]');
+  if (badge) {
+    const bad = gpsAge() >= 5000;
+    badge.textContent = App.sim ? 'SIMULAZIONE' : bad ? 'GPS ASSENTE' : 'DATI REALI · GPS';
+    badge.className = 'badge' + (App.sim ? '' : bad ? ' red' : ' cyan');
+  }
+  const box = sc.querySelector('[data-bind=chips]'); if (!box) return;
+  const gps = chip(gpsLabel(), gpsDot()), mic = micChip(), t = App.track;
+  const map = {
+    online: chip(gpsAge() < 5000 ? 'GPS ATTIVO' : 'GPS IN ATTESA', gpsDot()) + mic + chip('CASSA: AUDIO TELEFONO', 'warn', true) + battChip(),
+    dashboard: gps + mic + chip('CASSA BT ?', 'warn', true) + battChip() + chip(navigator.onLine ? 'WEB' : 'OFFLINE', navigator.onLine ? 'ok' : 'warn'),
+    'scelta-pista': gps + mic,
+    'registra-pista': (App.record ? '<span class="chip gold"><span class="rec"><i></i>REC PERCORSO</span></span>' : chip(App.pending ? 'PERCORSO CHIUSO' : 'PRONTO', 'ok', true)) + gps,
+    'piste-salvate': mic + chip(visibleTracks().length === 1 ? '1 PISTA MEMORIZZATA' : `${visibleTracks().length} PISTE MEMORIZZATE`, '', true),
+    partenza: chip(`PISTA: ${t?.name || '--'}`, '', true) + gps,
+    pista: chip(t ? `PISTA: ${t.name} · ${t.lengthM} M` : 'SESSIONE LIBERA', '', true) + gps + mic,
+    dati: chip(App.sim ? 'NON SALVATA' : `ARCHIVIO: ${DB.mode}`, 'ok') + chip('ORIGINE: ' + (App.sim ? 'SIMULAZIONE' : 'GPS REALE'), '', true),
+    stato: mic,
+    collegamenti: chip('NESSUN COMANDO SCONOSCIUTO ALL\'HOVERBOARD', '', true),
+    impostazioni: mic
+  };
+  html(box, map[App.screen] || '');
+}
+
+/* ---------- Disegno della pista (SVG, proiezione in metri) ---------- */
+function drawMap(svg, o) {
+  const el = $(svg); if (!el) return;
+  const pts = o.points || [], fix = GPS.fix;
+  const origin = o.start || fix;
+  if (!origin) { html(el, '<text x="320" y="200" text-anchor="middle" fill="#8fb4c7" font-size="20" font-family="monospace">IN ATTESA DEL GPS…</text>'); return; }
+  const all = pts.map(p => toXY(p, origin)).concat([{ x: 0, y: 0 }]);
+  const me = fix ? toXY(fix, origin) : null;
+  if (me && Math.hypot(me.x, me.y) < 2000) all.push(me);
+  let x0 = Math.min(...all.map(p => p.x)), x1 = Math.max(...all.map(p => p.x)), y0 = Math.min(...all.map(p => p.y)), y1 = Math.max(...all.map(p => p.y));
+  const k = Math.min(540 / Math.max(x1 - x0, 30), 290 / Math.max(y1 - y0, 20)), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  const P = q => [+(320 + (q.x - mx) * k).toFixed(1), +(195 - (q.y - my) * k).toFixed(1)];
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + P(toXY(p, origin)).join(' ')).join('');
+  const [sx, sy] = P({ x: 0, y: 0 });
+  let dir = o.bearing;
+  if (dir == null && pts.length > 3) dir = bearing(origin, pts.find(p => dist(origin, p) > 6) || pts[1]);
+  let out = `<defs><linearGradient id="g_${svg}" gradientUnits="userSpaceOnUse" x1="50" y1="0" x2="590" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset=".5" stop-color="#ffb300"/><stop offset="1" stop-color="#00e5ff"/></linearGradient>
+    <pattern id="c_${svg}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#fff"/><rect width="4" height="4" fill="#0a0f14"/><rect x="4" y="4" width="4" height="4" fill="#0a0f14"/></pattern>
+    <pattern id="gr_${svg}" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="rgba(0,229,255,.09)"/></pattern></defs><rect width="640" height="390" fill="url(#gr_${svg})"/>`;
+  if (pts.length > 1) out += `<path d="${d}" fill="none" stroke="rgba(0,229,255,.16)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="url(#g_${svg})" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px rgba(0,229,255,.65))"/>`;
+  if (o.closed) {   // frecce di marcia e riferimenti di settore
+    const len = pathLen(pts); let acc = 0; const marks = [0.2, 0.5, 0.8], sect = [[1 / 3, 'S2', '#ffb300'], [2 / 3, 'S3', '#00e5ff']];
+    for (let i = 1; i < pts.length; i++) {
+      const before = acc; acc += dist(pts[i - 1], pts[i]);
+      marks.forEach(m => { if (before < m * len && acc >= m * len) { const [x, y] = P(toXY(pts[i], origin)); out += `<path d="M-10-8L12 0-10 8-5 0Z" fill="#fff" transform="translate(${x} ${y}) rotate(${bearing(pts[i - 1], pts[i]) - 90})"/>`; } });
+      if (o.sectors) sect.forEach(([m, n, c]) => { if (before < m * len && acc >= m * len) { const [x, y] = P(toXY(pts[i], origin)); out += `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/><text x="${x + 10}" y="${y - 6}" fill="${c}" font-size="14" font-family="monospace">${n}</text>`; } });
+    }
+  }
+  if (o.missing && me && pts.length > 1) out += `<path d="M${P(me).join(' ')}L${sx} ${sy}" stroke="#fff" stroke-width="3" stroke-dasharray="8 7" fill="none"/>`;
+  if (o.guide && me) out += `<path d="M${P(me).join(' ')}L${sx} ${sy}" stroke="#3dffb0" stroke-width="3.5" stroke-dasharray="7 6" fill="none"/>`;
+  if (o.start) {
+    out += `<circle cx="${sx}" cy="${sy}" r="30" fill="none" stroke="${o.guide ? 'rgba(61,255,176,.8)' : 'rgba(255,179,0,.65)'}" stroke-width="2" stroke-dasharray="5 5"/>
+      <rect x="${sx - 22}" y="${sy - 9}" width="44" height="18" fill="url(#c_${svg})" stroke="#fff" stroke-width="2" transform="rotate(${dir ?? 0} ${sx} ${sy})"/>
+      <text x="${Math.min(540, Math.max(100, sx))}" y="${sy > 340 ? sy - 36 : sy + 46}" text-anchor="middle" fill="#ffb300" font-size="15" letter-spacing="2" font-family="monospace">PARTENZA / ARRIVO</text>`;
+  }
+  if (me && Math.hypot(me.x, me.y) < 2000) {
+    const [x, y] = P(me);
+    out += `<circle cx="${x}" cy="${y}" r="18" fill="rgba(0,229,255,.2)"/><circle cx="${x}" cy="${y}" r="8" fill="#fff" stroke="#00e5ff" stroke-width="3.5"/><text x="${x > 560 ? x - 24 : x + 22}" y="${y - 12}" text-anchor="${x > 560 ? 'end' : 'start'}" fill="#00e5ff" font-size="14" font-family="monospace">SEI QUI</text>`;
+  }
+  html(el, out);
+}
+
+/* ---------- Telemetria e statistiche ---------- */
+function liveStats() {
+  const s = App.session || App.lastSession;
+  if (!s) return { time: null, dist: null, max: null, avg: null, laps: [], best: App.track?.bestLapMs ?? null };
+  const m = s.live ? summarize(s) : s.summary;
+  return { time: m.durationMs, dist: m.distanceM, max: m.maxSpeedKmh, avg: m.avgSpeedKmh, laps: s.laps, best: s.live ? bestRef() : (App.track?.bestLapMs ?? m.bestLapMs) };
+}
+function updateTimers() {
+  const s = App.session, lapMs = s ? lapElapsed(s) : null, st = liveStats();
+  const n = s ? s.laps.length + 1 : '--';
+  let delta = liveDelta(), dl = 'sul miglior giro';
+  if (delta == null && st.laps.length && st.best != null) { delta = st.laps[st.laps.length - 1].durationMs - st.best; dl = 'ultimo giro sul migliore'; }
+  const last = st.laps.length ? st.laps[st.laps.length - 1].durationMs : null;
+  const col = delta > 0 ? '#ff6a55' : '#3dffb0';
+  if (App.screen === 'dashboard') {
+    text('dLapN', n); text('dLap', fmtLap(lapMs)); text('dLast', fmtLap(last)); text('dBest', fmtLap(st.best));
+    text('dDelta', fmtDelta(delta)); $('dDelta').style.color = col;
+    text('dTime', fmtDur(st.time)); text('dDist', st.dist == null ? '--' : (st.dist / 1000).toFixed(2));
+    text('dMax', kmh(st.max)); text('dAvg', kmh(st.avg));
+    $('dLapDot').className = 'dot ' + (s ? (s.live.pauseAt ? 'warn' : 'ok pulse') : 'na');
+  } else if (App.screen === 'pista') {
+    text('tLapN', n); text('tLap', fmtLap(lapMs)); text('tLast', fmtLap(last)); text('tBest', fmtLap(st.best));
+    text('tDelta', fmtDelta(delta)); $('tDelta').style.color = col; text('tDeltaL', dl);
+    text('tTime', fmtDur(st.time)); html($('tDist'), st.dist == null ? '--' : `${(st.dist / 1000).toFixed(2)}<span class="unit">KM</span>`);
+    html($('tMax'), `${kmh(st.max)}<span class="unit">KM/H</span>`); html($('tAvg'), `${kmh(st.avg)}<span class="unit">KM/H</span>`);
+    text('tDone', s ? s.laps.length : st.laps.length);
+    html($('tRec'), s ? (s.live.pauseAt ? 'PAUSA' : '<i></i>REC') : '');
+  }
+}
+
+function updateScreen() {
+  if (!App.started) return;
+  const sp = gpsAge() < 4000 && GPS.speed != null ? Math.round(GPS.speed) : '--';
+  const t = App.track, f = GPS.fix;
+  updateChips();
+  switch (App.screen) {
+    case 'dashboard': {
+      text('dSpeed', sp); text('dSpeedL', App.sim ? 'KM/H · SIMULATA' : 'KM/H · GPS');
+      const s = App.session;
+      html($('dSess'), s ? `<span class="dot ${s.live.pauseAt ? 'warn' : 'ok'}"></span>${s.live.pauseAt ? 'SESSIONE IN PAUSA' : 'SESSIONE PISTA ATTIVA'}` : '<span class="dot na"></span>NESSUNA SESSIONE');
+      text('dSim', App.sim ? 'SIMULAZIONE ON' : 'SIMULAZIONE OFF');
+      updateTimers(); break;
+    }
+    case 'pista': {
+      html($('tSpeed'), `${sp}<span class="unit">KM/H</span>`);
+      text('tName', t ? `Pista memorizzata · ${t.name}` : 'Sessione libera · nessuna pista');
+      text('tMeta', t ? `${t.lengthM} m · ${t.direction}` : '');
+      drawMap('mapLive', t ? { points: t.points, start: t.start, closed: true, sectors: true, bearing: t.finishLine.bearingDeg } : { points: [] });
+      updateTimers(); break;
+    }
+    case 'scelta-pista': text('nTracks', visibleTracks().length); break;
+    case 'registra-pista': {
+      const r = App.record, p = App.pending;
+      const pts = r ? r.points : p ? p.points : [];
+      const start = r?.start || p?.start;
+      const ds = start && f ? dist(start, f) : null;
+      const pct = p ? 100 : r && r.length > 40 && r.far > 0 ? Math.max(0, Math.min(99, Math.round((1 - ds / r.far) * 100))) : null;
+      text('rPts', `${pts.length} punti GPS`);
+      text('rDist', ds == null ? '--' : Math.round(ds));
+      text('rLen', p ? p.lengthM : r ? Math.round(r.length) : 0);
+      text('rAcc', f && gpsAge() < 5000 ? '±' + Math.round(f.acc) : '--');
+      $('rBar').style.width = (pct || 0) + '%';
+      text('rClose', 'Chiusura percorso ' + (pct == null ? '--' : pct + '%'));
+      html($('rBanner'), p ? 'Percorso chiuso. Dica <b>«Mark, salva pista come [nome]»</b>.' : r ? 'Torna al <b>punto di partenza</b> per chiudere il giro, signore.' : 'Si posizioni sulla <b>partenza/arrivo</b> e dica <b>«Mark, inizia registrazione pista»</b>.');
+      drawMap('mapReg', { points: pts, start, closed: !!p, missing: !!r, bearing: p?.finishLine.bearingDeg });
+      break;
+    }
+    case 'partenza': {
+      const g = App.guide, ph = !g ? 3 : g.phase === 'nav' ? 1 : g.count >= 0 ? 3 : 2;
+      [1, 2, 3].forEach(i => $('ph' + i).className = 'phase' + (i < ph ? ' done' : i === ph ? ' now' : ''));
+      const d = t && f ? dist(f, t.start) : null;
+      text('pDist', d == null ? '--' : Math.round(d));
+      text('pTitle', t ? `Disegno completo della pista memorizzata · ${t.lengthM} m` : '');
+      const nav = !g || g.phase === 'nav';
+      $('cdLine').style.display = nav && g ? 'none' : 'flex';
+      $('pArrowBox').style.display = nav && g && d != null ? 'flex' : 'none';
+      $('pHead').className = 'arrived' + (nav && g ? ' nav' : '');
+      let head = 'SEI ARRIVATO', say_ = 'Al mio 3 si parte', note = 'Il cronometro del giro parte <b>al VIA</b>, da questa stessa linea.';
+      if (nav && g) {
+        const b = d != null ? bearing(f, t.start) : 0;
+        const rel = GPS.heading != null && GPS.speed > 2.5 ? (b - GPS.heading + 360) % 360 : null;
+        const where = d == null ? 'ATTENDO IL GPS' : d <= 12 ? 'FERMATI QUI' : rel == null ? `VERSO ${compass(b).toUpperCase()}` : rel < 30 || rel > 330 ? 'DRITTO' : rel < 150 ? 'A DESTRA' : rel > 210 ? 'A SINISTRA' : 'TORNA INDIETRO';
+        head = where; say_ = '';
+        $('pArrow').setAttribute('transform', `rotate(${rel ?? b})`);
+        note = rel == null ? 'La freccia indica la direzione sulla mappa (nord in alto).' : 'La freccia è riferita al senso in cui stai andando.';
+      }
+      text('pHead', head); text('pSay', say_); html($('pNote'), note);
+      $$('#cdLine .cd-num').forEach((e, i) => e.classList.toggle('on', g?.count === i));
+      if (t) drawMap('mapStart', { points: t.points, start: t.start, closed: true, guide: nav && !!g, bearing: t.finishLine.bearingDeg });
+      break;
+    }
+    case 'piste-salvate': renderSaved(); break;
+    case 'dati': renderData(); break;
+    case 'stato': renderStatus(); break;
+    case 'collegamenti': renderLinks(); break;
+    case 'impostazioni': renderSettings(); break;
+  }
+}
+
+function miniTrack(t, i) {
+  const o = t.start, xy = t.points.map(p => toXY(p, o));
+  const x0 = Math.min(...xy.map(p => p.x)), x1 = Math.max(...xy.map(p => p.x)), y0 = Math.min(...xy.map(p => p.y)), y1 = Math.max(...xy.map(p => p.y));
+  const k = Math.min(260 / Math.max(x1 - x0, 10), 140 / Math.max(y1 - y0, 10));
+  const P = p => [(150 + (p.x - (x0 + x1) / 2) * k).toFixed(1), (85 - (p.y - (y0 + y1) / 2) * k).toFixed(1)];
+  const d = xy.map((p, j) => (j ? 'L' : 'M') + P(p).join(' ')).join(''), [sx, sy] = P({ x: 0, y: 0 }), col = ['#ffb300', '#00e5ff', '#38b6ff'][i % 3];
+  return `<svg class="mini-track" viewBox="0 0 300 190"><defs><pattern id="mc${i}" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#fff"/><rect width="3.5" height="3.5" fill="#0a0f14"/><rect x="3.5" y="3.5" width="3.5" height="3.5" fill="#0a0f14"/></pattern></defs>
+    <path d="${d}" fill="none" stroke="${col}" stroke-width="4" stroke-linejoin="round" style="filter:drop-shadow(0 0 6px ${col})"/>
+    <rect x="${sx - 15}" y="${sy - 7}" width="30" height="14" fill="url(#mc${i})" stroke="#fff" stroke-width="1.6" transform="rotate(${t.finishLine.bearingDeg} ${sx} ${sy})"/>
+    <text x="150" y="186" text-anchor="middle" fill="#ffb300" font-size="12" letter-spacing="1.5" font-family="monospace">PARTENZA/ARRIVO</text></svg>`;
+}
+const dateIt = s => new Date(s).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+function renderSaved() {
+  const list = visibleTracks(), pages = Math.max(1, Math.ceil(list.length / 3));
+  App.page = ((App.page % pages) + pages) % pages;
+  text('pageInfo', (pages > 1 ? `Pagina ${App.page + 1} di ${pages} · «Mark, avanti». ` : '') + 'Eliminazione solo dopo conferma vocale.');
+  const cards = list.slice(App.page * 3, App.page * 3 + 3).map((t, j) => {
+    const i = App.page * 3 + j, sel = App.track?.id === t.id;
+    return `<div class="panel saved-card${sel ? ' gold selected' : ''}" data-track="${esc(t.id)}"><div class="in">
+      <div class="head" style="width:100%">${sel ? '<span class="badge">Selezionata</span>' : `<span class="lbl cyan">Pista ${i + 1}${t.source === 'simulated' ? ' · SIMULATA' : ''}</span>`}<span class="mono" style="color:var(--dim)">${dateIt(t.createdAt)}</span></div>
+      <div class="saved-name">${esc(t.name)}</div>${miniTrack(t, i)}
+      <div class="saved-meta"><div><span class="lbl">Lunghezza</span><div class="v">${t.lengthM} m</div></div><div><span class="lbl gold">Miglior giro</span><div class="v" style="color:var(--gold)">${fmtLap(t.bestLapMs)}</div></div><div><span class="lbl">Salvata</span><div class="v">${dateIt(t.createdAt).slice(0, 5)}</div></div></div></div></div>`;
+  }).join('');
+  html($('savedGrid'), cards || '<div class="panel" style="grid-column:1/-1"><div class="in" style="align-items:center"><div class="saved-name">Nessuna pista salvata</div><p class="note">Dica <b>«Mark, crea nuova pista»</b>.</p></div></div>');
+}
+
+function renderData() {
+  const s = App.session || App.lastSession;
+  const m = s ? (s.live ? summarize(s) : s.summary) : {};
+  const laps = s?.laps || [], best = m.bestLapMs;
+  text('gBest', fmtLap(best)); text('gBestS', m.bestLapNumber ? `Giro ${m.bestLapNumber}` : '');
+  text('gAvgLap', fmtLap(m.avgLapMs)); text('gAvgLapS', s ? `${laps.length} giri` : '');
+  html($('gDist'), m.distanceM == null ? '--' : `${(m.distanceM / 1000).toFixed(2)}<span class="unit">KM</span>`); text('gDistS', s ? `Sessione ${fmtDur(m.durationMs)}` : '');
+  html($('gSpeeds'), `${kmh(m.maxSpeedKmh)}<span class="unit">/ ${kmh(m.avgSpeedKmh)}</span>`); text('gSpeedsS', s ? `km/h · in moto ${kmh(m.movingAvgSpeedKmh)}` : 'km/h');
+  text('gTitle', !s ? 'Velocità / tempo' : `Velocità / tempo · ${s.trackName || 'sessione libera'} · ${dateIt(s.startedAt)}${s.source === 'simulated' ? ' · SIMULATA' : ''}`);
+  const acc = [...(s?.samples || [])].reverse().find(x => x.accelEstMs2 != null);
+  text('gMax', s ? `MAX ${kmh(m.maxSpeedKmh)} km/h${s.live && acc ? ` · acc. stimata ${acc.accelEstMs2} m/s²` : ''}` : '');
+  // grafico
+  let data = (s?.samples || []).filter(x => x.speedKmh != null && x.accuracyM <= 25);
+  const step = Math.max(1, Math.ceil(data.length / 240)); data = data.filter((_, i) => i % step === 0);
+  const top = Math.max(40, Math.ceil(Math.max(cfg.limit, ...data.map(x => x.speedKmh)) / 10) * 10);
+  const Y = v => (195 - v / top * 165).toFixed(1);
+  let g = `<defs><linearGradient id="ar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(0,229,255,.34)"/><stop offset="1" stop-color="rgba(0,229,255,0)"/></linearGradient><linearGradient id="ln" gradientUnits="userSpaceOnUse" x1="44" x2="624" y1="0" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset=".55" stop-color="#ffb300"/><stop offset="1" stop-color="#00e5ff"/></linearGradient></defs>`;
+  for (let i = 0; i <= 3; i++) { const v = top * i / 3; g += `<line x1="44" x2="624" y1="${Y(v)}" y2="${Y(v)}" stroke="rgba(143,180,199,.16)"/><text x="36" y="${+Y(v) + 4}" text-anchor="end" fill="#5b7d8f" font-size="13">${Math.round(v)}</text>`; }
+  g += `<line x1="44" x2="624" y1="${Y(cfg.limit)}" y2="${Y(cfg.limit)}" stroke="rgba(255,106,85,.75)" stroke-width="1.6" stroke-dasharray="7 6"/><text x="618" y="${Y(cfg.limit) - 8}" text-anchor="end" fill="#ff6a55" font-size="13">SOGLIA ${cfg.limit}</text>`;
+  if (data.length > 1) {
+    const t0 = Date.parse(data[0].t), span = Date.parse(data[data.length - 1].t) - t0 || 1;
+    const d = data.map((x, i) => (i ? 'L' : 'M') + (44 + (Date.parse(x.t) - t0) / span * 580).toFixed(1) + ' ' + Y(x.speedKmh)).join('');
+    g += `<path d="${d}L624 195L44 195Z" fill="url(#ar)"/><path d="${d}" fill="none" stroke="url(#ln)" stroke-width="3" stroke-linejoin="round"/><text x="44" y="228" fill="#5b7d8f" font-size="13">0</text><text x="624" y="228" text-anchor="end" fill="#5b7d8f" font-size="13">${fmtDur(span)}</text>`;
+  } else g += '<text x="334" y="120" text-anchor="middle" fill="#8fb4c7" font-size="18">NESSUN DATO REGISTRATO</text>';
+  html($('chart'), g);
+  html($('lapTable'), '<tr><th>GIRO</th><th>TEMPO</th><th>DELTA</th><th>MAX</th><th>MEDIA</th></tr>' + [...laps].reverse().map(l => {
+    const d = l.deltaFromBestMs;
+    return `<tr class="${d === 0 ? 'best' : ''}"><td>${l.number}${d === 0 ? ' ★' : l.complete === false ? ' (parz.)' : ''}</td><td>${fmtLap(l.durationMs)}</td><td class="${d > 0 ? 'pos' : ''}">${d ? fmtDelta(d) : '—'}</td><td>${kmh(l.maxSpeedKmh)}</td><td>${kmh(l.avgSpeedKmh)}</td></tr>`;
+  }).join('') + (laps.length ? '' : '<tr><td colspan="5">Nessun giro completato</td></tr>'));
+  const c = s && !s.live ? m.comparison : null;
+  const n = App.sessions.filter(x => x.source === 'real').length;
+  html($('gCompare'), (c && c.bestLapDiffMs != null ? `Rispetto alla sessione precedente sulla stessa pista: <span class="${c.bestLapDiffMs < 0 ? 'cyan-t">migliorato' : 'gold-t">peggiorato'}</span> (${fmtDelta(c.bestLapDiffMs)} s sul miglior giro). ` : '') +
+    `<b>${n}</b> sessioni reali sul telefono. In futuro <b>JARVIS sul PC</b> le riceverà e le confronterà.`);
+}
+
+function card(id, val, sub, state) {
+  const c = $('c-' + id);
+  c.className = 'panel stato-card' + (state === 'off' ? ' off' : state === 'warn' ? ' warn' : '');
+  c.querySelector('.val').textContent = val; c.querySelector('.sub').textContent = sub;
+  c.querySelector('.val').style.color = state === 'warn' ? 'var(--amber)' : '';
+  c.querySelector('.dot').className = 'dot ' + (state === 'warn' ? 'warn' : state === 'off' ? 'off' : 'ok');
+}
+function renderStatus() {
+  const g = gpsAge() < 5000;
+  card('gps', g ? (App.sim ? 'SIMULATO' : 'ATTIVO') : 'ASSENTE', g ? `Precisione ±${Math.round(GPS.fix.acc)} m` : (GPS.error || 'in attesa del segnale'), g ? (GPS.fix.acc > 25 || App.sim ? 'warn' : '') : 'off');
+  card('mic', V.rec ? 'IN ASCOLTO' : V.err === 'denied' ? 'NEGATO' : !SR ? 'NON SUPPORTATO' : 'IN PAUSA', 'Comandi che iniziano con «Mark»', V.rec ? '' : 'off');
+  const v = bestVoice();
+  card('tts', !TTS ? 'NON DISPONIBILE' : v ? 'ITALIANO' : 'PREDEFINITA', v ? v.name.slice(0, 32) : 'Nessuna voce italiana trovata', !TTS ? 'off' : v ? '' : 'warn');
+  card('audio', HW.spkLost ? 'SCOLLEGATA?' : 'NON VERIFICABILE', 'Audio del telefono · «Mark, prova audio»', 'warn');
+  card('hover', HW.bleState, HW.bleState === 'DA VERIFICARE' ? 'Tipo e protocollo sconosciuti' : 'Solo diagnostica BLE', 'warn');
+  card('batt', HW.batt == null ? '--' : HW.batt + '%', HW.batt == null ? 'Il browser non la comunica' : HW.charging ? 'In carica' : 'Avviso sotto il 20%', HW.batt == null ? 'off' : HW.batt <= 20 ? 'warn' : '');
+  card('net', navigator.onLine ? 'ONLINE' : 'OFFLINE', 'Serve a voce e sincronizzazione', navigator.onLine ? '' : 'warn');
+  card('wake', HW.wake ? 'SEMPRE ACCESO' : 'PUÒ SPEGNERSI', HW.wake ? 'Wake Lock attivo' : ('wakeLock' in navigator ? 'Wake Lock non attivo' : 'Wake Lock non supportato'), HW.wake ? '' : 'warn');
+  card('luci', 'NON COLLEGATE', 'Accessori non ancora montati', 'off');
+  card('horn', 'NON COLLEGATO', 'Comando predisposto', 'off');
+  card('rpm', '--', 'NON COLLEGATO', 'off');
+  card('hbatt', '--', 'NON COLLEGATO', 'off');
+}
+function renderLinks() {
+  text('kSpk', HW.spkLost ? '● SCOLLEGATA?' : '● NON VERIFICABILE');
+  text('kHov', '● ' + HW.bleState);
+  text('kJarvis', cfg.syncOn && cfg.syncUrl ? '● CONFIGURATO' : '● FUTURO');
+}
+function renderSettings() {
+  const v = bestVoice();
+  text('iVoice', v ? v.name.slice(0, 28) : 'Predefinita del telefono');
+  const pct = Math.min(100, (cfg.limit - 10) / 40 * 100);
+  $('iFill').style.width = pct + '%'; $('iKnob').style.left = pct + '%'; text('iLimit', cfg.limit + ' km/h');
+  $('iSim').className = 'toggle' + (App.sim ? ' on' : '');
+  $('iWake').className = 'toggle' + (cfg.wake ? ' on' : '');
+  $('iAlerts').className = 'toggle' + (cfg.alerts ? ' on' : '');
+  text('iSync', !cfg.syncUrl ? 'NON CONFIGURATA' : cfg.syncOn ? 'ATTIVA' : 'CONFIGURATA, SPENTA');
+}
+
+/* ---------- Flussi di energia (dal prototipo), più leggeri nelle pagine secondarie ---------- */
+const FX = { accensione: [.5, .47, 1], online: [.5, .34, .9], dashboard: [.5, .5, .55] };
+(function fx() {
+  const canvas = $('fx'), ctx = canvas.getContext('2d');
+  let W, H, last = 0;
+  const size = () => {
+    const u = Math.min(innerWidth / 100, innerHeight / 56.25);
+    document.documentElement.style.setProperty('--u', u + 'px');
+    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+    W = innerWidth; H = innerHeight; canvas.width = W * dpr; canvas.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  addEventListener('resize', size); size();
+  const strands = Array.from({ length: 40 }, (_, i) => ({ side: i % 2 ? 1 : -1, y0: Math.random(), bend: (Math.random() - .5) * .55,
+    speed: .1 + Math.random() * .22, phase: Math.random(), width: .6 + Math.random() * 1.5, alpha: .16 + Math.random() * .5 }));
+  const bez = (a, b, c, d, t) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; };
+  function draw(now) {
+    requestAnimationFrame(draw);
+    const main = FX[App.screen];
+    if (document.hidden || now - last < (main ? 33 : 100)) return;
+    last = now;
+    const [a, b, k] = main || [.5, .5, .14], cx = a * W, cy = b * H;
+    ctx.clearRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, W * .3);
+    glow.addColorStop(0, `rgba(255,190,80,${.2 * k})`); glow.addColorStop(.45, `rgba(0,200,255,${.1 * k})`); glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    for (const s of strands) {
+      const gold = s.side < 0, col = gold ? '255,160,0' : '0,220,255';
+      const x0 = gold ? -W * .04 : W * 1.04, y0 = s.y0 * H, x3 = cx + s.side * W * .012, y3 = cy + (s.y0 - .5) * H * .1;
+      const x1 = cx + s.side * W * .42, y1 = y0 + s.bend * H * .4, x2 = cx + s.side * W * .17, y2 = cy + s.bend * H * .55;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.bezierCurveTo(x1, y1, x2, y2, x3, y3);
+      ctx.strokeStyle = `rgba(${col},${s.alpha * .34 * k})`; ctx.lineWidth = s.width; ctx.stroke();
+      const t = (s.phase + now * 0.0006 * s.speed) % 1;
+      for (let j = 0; j < 6; j++) {
+        const tt = t - j * .016; if (tt < 0) break;
+        ctx.beginPath(); ctx.arc(bez(x0, x1, x2, x3, tt), bez(y0, y1, y2, y3, tt), s.width * (1.7 - j * .16), 0, 7);
+        ctx.fillStyle = `rgba(${col},${(1 - j / 6) * s.alpha * k})`; ctx.fill();
+      }
+    }
+  }
+  requestAnimationFrame(draw);
+})();
+/* =================== 5. COMANDI VOCALI =================== */
+const WAKE = /^(?:(?:ehi|hey|ok|okay|allora|si)\s+)?(?:mark|marc|marco|marck|mak|mac|mack|marche|march)\b\s*/;
+let armedUntil = 0, lastCmd = '', lastCmdAt = 0;
+
+/* "raw" conserva gli accenti (per i nomi), "n" serve per riconoscere */
+const clean = s => s.toLowerCase().normalize('NFC').replace(/[.,;:!?'’"«»]/g, ' ').replace(/\s+/g, ' ').trim();
+const bare = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
+
+function onSpeech(alts, final) {
+  const first = bare(clean(alts[0] || ''));
+  // Mentre MARK parla, la cassa rientra nel microfono. Si accettano solo frasi che iniziano
+  // con «Mark» (e, se la frase di MARK contiene il suo nome, soltanto lo stop).
+  if (V.speaking || Date.now() < V.muteUntil) {
+    if (!WAKE.test(first)) return;
+    if (/^(fermati|stop|basta|zitto|silenzio)\b/.test(first.replace(WAKE, ''))) { shutUp(); showVoice('Mark, fermati', ''); return; }
+    if (/\bmark\b/i.test(V.saying || '')) return;
+  }
+  if (!final) return;
+  const inDialog = App.dialog && Date.now() < App.dialog.until;
+  let raw = null;
+  for (const a of alts) { const c = clean(a); if (WAKE.test(bare(c))) { raw = c; break; } }
+  let cmd;
+  if (raw != null) {
+    cmd = raw.slice(bare(raw).match(WAKE)[0].length);
+    if (!cmd) { armedUntil = Date.now() + 6000; showVoice('Mark', ''); if (!App.standby) say('Signore?'); return; }
+  } else if (Date.now() < armedUntil) cmd = clean(alts[0]);
+  else if (inDialog) { dialogAnswer(clean(alts[0])); return; }
+  else return;
+  armedUntil = 0;
+  // Android a volte ripete lo stesso risultato
+  if (cmd === lastCmd && Date.now() - lastCmdAt < 2500) return;
+  lastCmd = cmd; lastCmdAt = Date.now();
+  handle(cmd);
+}
+
+/* risposte brevi alle domande di MARK (anche senza dire "Mark") */
+function dialogAnswer(cmd) {
+  const d = App.dialog, n = bare(cmd);
+  if (!d || Date.now() > d.until) return false;
+  const done = () => { showVoice(cmd, null); return true; };
+  if (/^(annulla|no|lascia stare|niente)\b/.test(n)) { App.dialog = null; say(d.type === 'delete' ? 'Eliminazione annullata.' : 'Va bene, signore.'); return done(); }
+  if (d.type === 'delete' && /^(si|confermo|conferma|procedi|elimina)\b/.test(n)) {
+    App.dialog = null;
+    const t = App.tracks.find(x => x.id === d.id);
+    if (t) {
+      App.tracks = App.tracks.filter(x => x !== t); DB.del('tracks', t.id);
+      if (App.track === t) { App.track = null; cancelGuide(); }
+      say(`Pista ${t.name} eliminata.`); updateScreen();
+    }
+    return done();
+  }
+  if (d.type === 'choose') {
+    if (/^(crea|creare|nuova|una nuova)/.test(n)) { done(); newTrack(); return true; }
+    if (/^(carica|caricare|metti|salvata|caricane)/.test(n)) {
+      done(); const name = cmd.replace(/^\S+( la)?( una)?( pista)?( salvata)?\s*/, ''); name && findTrack(name) ? selectTrack(findTrack(name)) : listTracks(); return true;
+    }
+  }
+  if (d.type === 'name' && /^(salva|chiamala|chiamalo|si chiama)/.test(n)) {
+    done(); savePending(cmd.slice(n.match(/^(salva(la)?( (la )?pista)?( come| con nome)?|chiamal[ao]|si chiama)\s*/)[0].length)); return true;
+  }
+  return false;
+}
+
+function newTrack() {
+  if (App.session) return say('Prima termini la sessione, signore.');
+  cancelGuide(); App.dialog = null; App.record = null; App.pending = null; show('registra-pista');
+  say('Si posizioni sulla partenza, poi dica: Mark, inizia registrazione pista.');
+}
+function listTracks() {
+  const l = visibleTracks(); App.page = 0; show('piste-salvate');
+  say(!l.length ? 'Non ci sono piste salvate, signore.' : `${l.length === 1 ? 'Una pista' : l.length + ' piste'}: ${l.slice(0, 6).map(t => t.name).join(', ')}.`);
+}
+function trackMode() {
+  if (App.session) return show('pista');
+  cancelGuide(); show('scelta-pista');
+  App.dialog = { type: 'choose', until: Date.now() + 20000 };
+  say('Vuole creare una nuova pista o caricarne una salvata, signore?');
+}
+function lastLapMs() { const l = liveStats().laps; return l.length ? l[l.length - 1].durationMs : null; }
+function howAmI() {
+  const s = App.session, st = liveStats(), last = lastLapMs();
+  const sp = gpsAge() < 4000 && GPS.speed != null ? `${Math.round(GPS.speed)} chilometri orari` : 'velocità non disponibile';
+  if (!s) return say(`Nessuna sessione attiva, signore. ${sp}.`);
+  let t = `Giro ${s.laps.length + 1}, ${sp}.`;
+  if (last) t += ` Ultimo ${sayTime(last)}${st.best && last > st.best ? `, ${((last - st.best) / 1000).toFixed(1).replace('.', ' virgola ')} dal migliore` : ', è il migliore'}.`;
+  say(t);
+}
+function kartStatus() {
+  show('stato');
+  const g = gpsAge() < 5000 ? `GPS ${GPS.fix.acc <= 25 ? 'buono' : 'impreciso'}` : 'GPS assente';
+  say(`${App.sim ? 'Simulazione attiva. ' : ''}${g}. ${HW.batt != null ? `Telefono al ${HW.batt} per cento. ` : ''}Hoverboard e accessori non collegati.`);
+}
+function startSessionCmd() {
+  if (App.session) return say('La sessione è già attiva, signore.');
+  if (App.record) return say('Sto registrando una pista, signore. Prima la chiuda.');
+  if (App.track) {
+    const near = GPS.fix && gpsAge() < 5000 && dist(GPS.fix, App.track.start) <= Math.max(7, Math.min(12, GPS.fix.acc));
+    if (!near) return startGuide('Andiamo alla partenza.');
+    if (!App.guide) App.guide = { phase: 'nav', stillSince: 0, timers: [] };
+    return countdown();
+  }
+  if (gpsAge() > 5000) say('Sessione avviata, ma il GPS manca, signore.'); else say('Sessione avviata.');
+  beginSession();
+}
+function cycleVoice() {
+  const it = italianVoices();
+  if (!it.length) return say('Non trovo voci italiane, signore.');
+  const i = it.findIndex(v => v.voiceURI === bestVoice().voiceURI);
+  cfg.voiceURI = it[(i + 1) % it.length].voiceURI; saveCfg(); updateScreen();
+  say(it.length === 1 ? 'C\'è una sola voce italiana. La cambi dalle impostazioni di Android, signore.' : 'Questa voce va bene, signore?');
+}
+const HELP = 'Posso gestire le piste, la sessione e i giri, dirle velocità e tempi, mostrare dati, stato e collegamenti. Trova tutti i comandi sullo schermo.';
+
+/* PREDISPOSIZIONE ACCESSORI (ESP32 BLE): oggi non è collegato nulla e nulla viene inviato.
+   In futuro send() scriverà SOLO sul servizio della nostra ESP32 (mai sull'hoverboard)
+   e darà ok:true soltanto dopo la conferma di stato ricevuta dalla scheda. */
+const Accessori = { connected: false, async send(cmd) { return { ok: false, cmd, reason: 'non collegato' }; } };
+async function accessorio(cmd, missing) {
+  const r = await Accessori.send(cmd);
+  logEvent('accessory_command', { cmd, executed: r.ok, reason: r.reason || null });
+  say(r.ok ? 'Fatto, signore.' : missing);
+}
+
+/* L'ordine conta: le regole più specifiche vengono prima */
+const RULES = [
+  [/^(fermati|stop|basta|zitto|silenzio)$/, () => shutUp()],
+  [/^(sveglia|svegliati)$/, () => wakeUp()],
+  [/^(buonanotte|buona notte|dormi|vai a dormire|standby)$/, () => standby()],
+  [/^(aiuto|cosa sai fare|comandi)$/, () => { show('impostazioni'); say(HELP); }],
+  [/^(attiva|avvia) (la )?simulazione$/, () => Sim.set(true)],
+  [/^(disattiva|spegni|ferma|termina) (la )?simulazione$/, () => Sim.set(false)],
+  [/^(modalita pista|pista)$/, () => trackMode()],
+  [/^(crea|creare)( una)? nuova pista$|^nuova pista$/, () => newTrack()],
+  [/^(inizia|avvia|comincia) (la )?registrazione( (della )?pista)?$/, () => { if (App.session) return say('Prima termini la sessione, signore.'); startRecording(); }],
+  [/^annulla( la)? registrazione$/, () => { App.record = null; App.pending = null; App.dialog = null; ls.set('pending', null); show('dashboard'); say('Registrazione annullata.'); }],
+  [/^chiudi( la)? pista$/, () => closeTrack(true)],
+  [/^salva( la)? pista (?:come |con nome |col nome )?(.*)$/, (m, raw) => savePending(raw(2))],
+  [/^rinomina( la)? pista (.+)$/, (m, raw) => {
+    const words = raw(2).split(' ');
+    for (let i = 1; i < words.length - 1; i++) {
+      if (words[i] !== 'in') continue;
+      const t = findTrack(words.slice(0, i).join(' '));
+      if (!t) continue;
+      const name = words.slice(i + 1).join(' ').slice(0, 40);
+      if (visibleTracks().some(x => x !== t && norm(x.name) === norm(name))) return say('Quel nome è già usato, signore.');
+      t.name = name[0].toUpperCase() + name.slice(1); persistTrack(t); queueSync(); updateScreen();
+      return say(`Fatto. Ora si chiama ${t.name}.`);
+    }
+    say('Dica: rinomina pista, vecchio nome, in, nuovo nome.');
+  }],
+  [/^(elimina|cancella)( la)? pista (.+)$/, (m, raw) => {
+    if (App.session) return say('Lo faremo a sessione finita, signore.');
+    const t = findTrack(raw(3));
+    if (!t) return say('Non trovo quella pista, signore.');
+    App.dialog = { type: 'delete', id: t.id, until: Date.now() + 15000 };
+    say(`Confermo l'eliminazione di ${t.name}? Dica sì o no.`);
+  }],
+  [/^(metti|carica|usa|apri|seleziona)( la)? pista (.+)$/, (m, raw) => {
+    const t = findTrack(raw(3));
+    if (t) return selectTrack(t);
+    show('piste-salvate'); say('Non trovo quella pista, signore.');
+  }],
+  [/^(elenco|lista|mostra)( delle| le)? piste( salvate)?$|^piste( salvate)?$/, () => listTracks()],
+  [/^(avanti|pagina successiva)$/, () => { App.page++; show('piste-salvate'); }],
+  [/^(vai|portami|guidami) (alla|al punto di) partenza$/, () => { if (App.session) return say('È già in sessione, signore.'); startGuide(); }],
+  [/^(inizia|avvia|comincia)( la)? sessione$/, () => startSessionCmd()],
+  [/^nuovo giro$/, () => closeLap('voice')],
+  [/^(pausa|metti in pausa)( la)?( sessione)?$/, () => pauseSession(true)],
+  [/^(riprendi|continua)( la)?( sessione)?$/, () => pauseSession(false)],
+  [/^(fine|termina|chiudi|ferma)( la)? sessione$/, () => endSession()],
+  [/^annulla( la)? (partenza|guida)$/, () => { cancelGuide(); show('dashboard'); say('Annullato.'); }],
+  [/quanto (sto andando|vado)|^velocita$|a quanto (vado|sono)/, () => say(gpsAge() < 4000 && GPS.speed != null ? `${Math.round(GPS.speed)} chilometri orari, signore.` : 'Velocità non disponibile, signore.')],
+  [/(tempo )?(dell )?ultimo giro|tempo ultimo/, () => say(lastLapMs() ? `Ultimo giro, ${sayTime(lastLapMs())}.` : 'Nessun giro completato, signore.')],
+  [/miglior(e)? giro|giro migliore|record/, () => { const b = liveStats().best; say(b ? `Miglior giro, ${sayTime(b)}.` : 'Nessun miglior giro ancora, signore.'); }],
+  [/come (sto andando|vado)/, () => howAmI()],
+  [/^stato( del)?( kart)?$/, () => kartStatus()],
+  [/^batteria/, () => say(`${HW.batt != null ? `Telefono al ${HW.batt} per cento.` : 'Batteria del telefono non disponibile.'} Batteria hoverboard non collegata.`)],
+  [/(accendi|spegni) (le )?luci/, m => accessorio(m[1] === 'accendi' ? 'LUCI ON' : 'LUCI OFF', 'Le luci non sono ancora collegate, signore.')],
+  [/clacson/, () => accessorio('CLACSON', 'Il clacson non è ancora collegato, signore.')],
+  [/^(esporta|salva) (i )?(csv|giri)$/, () => exportCSV('laps', true)],
+  [/^esporta( la)? telemetria$/, () => exportCSV('samples', true)],
+  [/^esporta( i)?( dati)?$/, () => exportJSON(true)],
+  [/^importa( i)?( dati)?$/, () => { show('dati'); say('Per importare serve un tocco su Importa, da fermo.'); }],
+  [/^sincronizza( i)?( dati)?$/, () => syncNow(true)],
+  [/^(dati|telemetria|mostra i dati)$/, () => { show('dati'); }],
+  [/^(collegamenti|connessioni)$/, () => show('collegamenti')],
+  [/^(impostazioni|configurazione)$/, () => show('impostazioni')],
+  [/^(dashboard|principale|home|schermata principale|chiudi|indietro|torna indietro)$/, () => show('dashboard')],
+  [/^cambia( la)? voce$/, () => cycleVoice()],
+  [/^(prova|test)( audio| cassa| voce)$/, () => { HW.spkLost = false; say('Prova audio, signore. Se mi sente dalla cassa, è tutto a posto.'); }],
+  [/^(limite|avviso)( di)?( velocita)? (a )?(\d+)/, m => { cfg.limit = Math.max(10, Math.min(50, +m[5])); saveCfg(); updateScreen(); say(`Avviso a ${cfg.limit} chilometri orari.`); }]
+];
+
+function handle(cmd) {
+  const n = bare(cmd);
+  showVoice('Mark, ' + cmd, '');
+  if (App.standby && !/^(sveglia|svegliati)$/.test(n)) return;
+  setVState('think');
+  if (dialogAnswer(cmd)) return;
+  for (const [re, fn] of RULES) {
+    const m = n.match(re);
+    if (!m) continue;
+    // testo originale (con accenti) del gruppo catturato in coda al comando
+    const raw = i => m[i] ? cmd.slice(n.length - m[i].length).trim() : '';
+    if (App.dialog?.type !== 'name' || !App.pending) App.dialog = null;
+    fn(m, raw);
+    if (!V.speaking) setVState(idleState());
+    return;
+  }
+  say('Non ho capito, signore.');
+}
+
+function standby() {
+  say(App.session ? 'Resto in silenzio, continuo a registrare.' : 'Buonanotte, signore.');
+  App.standby = true; $('standby').classList.add('show');
+  text('sbInfo', App.session ? 'Sessione ancora in registrazione' : '');
+  setVState('standby');
+}
+const greetWord = () => { const h = new Date().getHours(); return h >= 5 && h < 13 ? 'Buongiorno' : h >= 13 && h < 18 ? 'Buon pomeriggio' : 'Buonasera'; };
+function wakeUp() {
+  App.standby = false; $('standby').classList.remove('show'); requestWake();
+  say(`${greetWord()}, signore. Sono pronto.`); updateScreen();
+}
+/* =================== 6. DATI, BLE, SINCRONIZZAZIONE, AVVIO =================== */
+function payload() {
+  const src = source();
+  const sessions = App.sessions.concat(App.session ? [App.session] : []).filter(s => s.source === src)
+    .map(s => { const { live, ...rest } = s; return live ? { ...rest, summary: summarize(s) } : rest; });
+  return { schemaVersion: SCHEMA, app: 'MARK go-kart', deviceId, exportedAt: iso(), source: src, tracks: App.tracks.filter(t => t.source === src), sessions };
+}
+const stamp = () => { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`; };
+const fileName = (kind, ext) => `mark-${App.sim ? 'SIMULAZIONE-' : ''}${kind}-${stamp()}.${ext}`;
+function download(name, content, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+function exportJSON(speak) {
+  download(fileName('dati', 'json'), JSON.stringify(payload(), null, 1), 'application/json');
+  if (speak) say('Dati esportati nella cartella Download. Contengono le posizioni GPS.');
+}
+/* protegge i fogli di calcolo da nomi che iniziano con = + - @ */
+const cell = v => { if (v == null) return ''; let s = String(v); if (typeof v === 'string' && /^[=+\-@]/.test(s)) s = "'" + s; return /[",\n;]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+function toCSV(kind) {
+  const p = payload();
+  const cols = kind === 'laps'
+    ? ['number', 'startedAt', 'endedAt', 'durationMs', 'distanceM', 'maxSpeedKmh', 'avgSpeedKmh', 'deltaFromBestMs', 'method', 'complete']
+    : ['t', 'lat', 'lon', 'speedKmh', 'accuracyM', 'headingDeg', 'altitudeM', 'accelEstMs2', 'lap', 'paused'];
+  const rows = [['sessionId', 'trackName', 'source', ...cols].join(',')];
+  p.sessions.forEach(s => s[kind].forEach(x => rows.push([s.sessionId, s.trackName, s.source, ...cols.map(c => x[c])].map(cell).join(','))));
+  return rows.join('\r\n');
+}
+function exportCSV(kind, speak) {
+  download(fileName(kind === 'laps' ? 'giri' : 'telemetria', 'csv'), toCSV(kind), 'text/csv');
+  if (speak) say(kind === 'laps' ? 'File dei giri esportato.' : 'Telemetria esportata.');
+}
+async function share() {
+  // Chrome non permette di condividere .json: si usa un .txt con lo stesso contenuto (si può reimportare)
+  const file = new File([JSON.stringify(payload())], fileName('dati', 'json.txt'), { type: 'text/plain' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Dati MARK' });
+    else exportJSON(true);
+  } catch (e) { if (e.name !== 'AbortError') exportJSON(true); }
+}
+/* Importazione: si controlla ogni campo prima di accettare */
+const num = v => typeof v === 'number' && isFinite(v);
+const okPoint = p => p && num(p.lat) && num(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+const okId = s => typeof s === 'string' && /^[\w-]{1,80}$/.test(s);
+const okDate = s => typeof s === 'string' && !isNaN(Date.parse(s));
+const okTrack = t => t && okId(t.id) && typeof t.name === 'string' && t.name && t.source === 'real' && Array.isArray(t.points) && t.points.length > 3 && t.points.every(okPoint) &&
+  okPoint(t.start) && num(t.finishLine?.bearingDeg) && num(t.finishLine?.halfWidthM) && num(t.lengthM) && okDate(t.createdAt) && (t.bestLapMs == null || num(t.bestLapMs));
+const okNumOrNull = v => v == null || num(v);
+const okSession = s => s && okId(s.sessionId) && s.source === 'real' && okDate(s.startedAt) && Array.isArray(s.laps) && Array.isArray(s.samples) && Array.isArray(s.events) && s.summary &&
+  s.laps.every(l => num(l.number) && num(l.durationMs) && okNumOrNull(l.maxSpeedKmh) && okNumOrNull(l.avgSpeedKmh)) &&
+  s.samples.every(x => okDate(x.t) && okNumOrNull(x.speedKmh) && okNumOrNull(x.accuracyM) && okNumOrNull(x.accelEstMs2)) &&
+  ['durationMs', 'distanceM', 'bestLapMs', 'bestLapNumber', 'avgLapMs', 'maxSpeedKmh', 'avgSpeedKmh', 'movingAvgSpeedKmh'].every(k => okNumOrNull(s.summary[k])) &&
+  okNumOrNull(s.summary.comparison?.bestLapDiffMs);
+async function importData(str) {
+  if (App.sim || App.session) return say('Prima chiuda sessione o simulazione, signore.');
+  let d; try { d = JSON.parse(str); } catch { return say('File non leggibile, signore.'); }
+  if (d?.schemaVersion !== SCHEMA || !Array.isArray(d.tracks) || !Array.isArray(d.sessions)) return say('Non è un file di MARK compatibile.');
+  let nt = 0, ns = 0, bad = 0;
+  for (const t of d.tracks) {
+    if (!okTrack(t)) { bad++; continue; }
+    t.name = t.name.slice(0, 40);
+    if (t.bestLapTrace && !(Array.isArray(t.bestLapTrace) && t.bestLapTrace.every(a => Array.isArray(a) && num(a[0]) && num(a[1])))) t.bestLapTrace = null;
+    const old = App.tracks.find(x => x.id === t.id);
+    if (old && !(t.updatedAt > old.updatedAt)) continue;
+    let name = t.name, k = 2;
+    while (App.tracks.some(x => x.id !== t.id && norm(x.name) === norm(name))) name = `${t.name} ${k++}`;
+    t.name = name;
+    if (old) App.tracks.splice(App.tracks.indexOf(old), 1);
+    App.tracks.push(t); await DB.put('tracks', t); nt++;
+  }
+  for (const s of d.sessions) {
+    if (!okSession(s)) { bad++; continue; }
+    if (App.sessions.some(x => x.sessionId === s.sessionId)) continue;
+    delete s.live; App.sessions.push(s); await DB.put('sessions', s); ns++;
+  }
+  App.lastSession = latestSession(); updateScreen();
+  say(`Importate ${nt} piste e ${ns} sessioni${bad ? `, ${bad} elementi scartati` : ''}.`);
+}
+
+/* ---------- Sincronizzazione: predisposta, spenta finché non la si configura ---------- */
+let syncing = false;
+const syncConfigured = () => cfg.syncOn && /^https:\/\//i.test(cfg.syncUrl);
+/* "in coda" = tutto ciò che non ha ancora la conferma di ricezione */
+function syncPending() {
+  const sent = ls.get('synced', {});
+  return {
+    tracks: App.tracks.filter(t => t.source === 'real' && sent[t.id] !== t.updatedAt),
+    sessions: App.sessions.filter(s => s.source === 'real' && s.endedAt && sent[s.sessionId] !== s.endedAt), sent
+  };
+}
+function queueSync() { if (syncConfigured()) syncNow(false); }
+async function syncNow(speak) {
+  if (!syncConfigured()) { if (speak) say('La sincronizzazione non è configurata. I dati restano al sicuro sul telefono.'); return; }
+  if (!navigator.onLine) { if (speak) say('Sono offline. I dati restano in coda.'); return; }
+  if (syncing || App.sim) return;
+  const q = syncPending(), n = q.tracks.length + q.sessions.length;
+  if (!n) { if (speak) say('Tutto già sincronizzato, signore.'); return; }
+  syncing = true;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);
+  try {
+    const r = await fetch(cfg.syncUrl, {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', ...(cfg.syncToken ? { Authorization: 'Bearer ' + cfg.syncToken } : {}) },
+      body: JSON.stringify({ schemaVersion: SCHEMA, deviceId, sentAt: iso(), tracks: q.tracks, sessions: q.sessions })
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    q.tracks.forEach(t => q.sent[t.id] = t.updatedAt); q.sessions.forEach(s => q.sent[s.sessionId] = s.endedAt);
+    ls.set('synced', q.sent);
+    if (speak) say('Sincronizzazione completata.');
+  } catch (e) { if (speak) say('Sincronizzazione fallita. I dati restano in coda.'); }
+  finally { clearTimeout(timer); syncing = false; }
+}
+
+/* ---------- Bluetooth LE: SOLO LETTURA. Nessuna scrittura, mai. ---------- */
+const bleLog = line => { const e = $('bleLog'); e.textContent = (e.textContent + '\n' + line).split('\n').slice(-60).join('\n'); };
+const hex = dv => Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength), b => b.toString(16).padStart(2, '0')).join(' ');
+async function scanBLE() {
+  if (!navigator.bluetooth) return bleLog('Web Bluetooth non supportato su questo browser.');
+  // Chrome mostra solo i servizi dichiarati qui prima della scansione
+  const services = ['generic_access', 'device_information', 'battery_service', 0xffe0, 0xfff0, 0xffb0, 0xfee7,
+    '6e400001-b5a3-f393-e0a9-e50e24dcca9e', '49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+  cfg.bleExtra.split(/[\s,;]+/).forEach(u => { if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(u)) services.push(u.toLowerCase()); else if (/^0x[0-9a-f]{4}$/i.test(u)) services.push(Number(u)); });
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: services });
+    bleLog(`Dispositivo: ${dev.name || '(senza nome)'}  id ${dev.id}`);
+    HW.ble?.gatt.connected && HW.ble.gatt.disconnect();
+    HW.ble = dev;
+    dev.addEventListener('gattserverdisconnected', () => { if (HW.ble !== dev) return; HW.bleState = 'SCOLLEGATO'; bleLog('Disconnesso.'); alertOnce('ble', 'Signore, il Bluetooth si è scollegato.', 30000); updateScreen(); });
+    const server = await dev.gatt.connect();
+    HW.bleState = 'BLE IN LETTURA'; updateScreen();
+    const list = await server.getPrimaryServices();
+    if (!list.length) bleLog('Nessuno dei servizi noti. Aggiunga gli UUID (li trova con nRF Connect) nelle impostazioni.');
+    for (const s of list) {
+      bleLog('Servizio ' + s.uuid);
+      let chars = []; try { chars = await s.getCharacteristics(); } catch (e) { bleLog('  non leggibile'); }
+      for (const c of chars) {
+        const p = c.properties, flags = ['read', 'notify', 'indicate', 'write', 'writeWithoutResponse'].filter(k => p[k]).join(',');
+        bleLog(`  Car. ${c.uuid} [${flags}]`);
+        if (p.read) try { bleLog('    lettura: ' + hex(await c.readValue())); } catch { bleLog('    lettura rifiutata'); }
+        if (p.notify || p.indicate) try {
+          await c.startNotifications();
+          let lastN = 0;
+          c.addEventListener('characteristicvaluechanged', ev => { if (Date.now() - lastN < 500) return; lastN = Date.now(); bleLog(`  notifica ${c.uuid.slice(0, 8)}: ${hex(ev.target.value)}`); });
+        } catch { bleLog('    notifiche rifiutate'); }
+      }
+    }
+  } catch (e) {
+    bleLog(e.name === 'NotFoundError' ? 'Scansione annullata. Se l\'hoverboard non compare, forse usa Bluetooth classico o solo audio.' : 'Errore: ' + e.message);
+    if (e.name !== 'NotFoundError') { HW.bleState = 'NON LEGGIBILE'; updateScreen(); }
+  }
+}
+
+/* ---------- Telefono: batteria, schermo, audio ---------- */
+async function initBattery() {
+  if (!navigator.getBattery) return;
+  try {
+    const b = await navigator.getBattery();
+    const up = () => {
+      HW.batt = Math.round(b.level * 100); HW.charging = b.charging;
+      if (HW.batt <= 20 && !b.charging) alertOnce('batt', `Batteria del telefono al ${HW.batt} per cento.`); else if (HW.batt > 25) rearm('batt');
+      updateScreen();
+    };
+    b.addEventListener('levelchange', up); b.addEventListener('chargingchange', up); up();
+  } catch {}
+}
+async function requestWake() {
+  if (!cfg.wake || !('wakeLock' in navigator) || HW.wake || document.hidden) return;
+  try { HW.wake = await navigator.wakeLock.request('screen'); HW.wake.addEventListener('release', () => { HW.wake = null; }); } catch {}
+}
+/* Best effort: se un'uscita/ingresso audio sparisce, probabilmente la cassa si è scollegata */
+async function watchAudio() {
+  const md = navigator.mediaDevices; if (!md?.enumerateDevices) return;
+  const bt = async () => (await md.enumerateDevices()).filter(d => /bluetooth/i.test(d.label)).length;
+  try {
+    let had = await bt();
+    md.addEventListener('devicechange', async () => {
+      const now = await bt();
+      if (had && !now) { HW.spkLost = true; alertOnce('spk', 'Signore, un dispositivo Bluetooth si è scollegato.', 30000); }
+      if (now) HW.spkLost = false;
+      had = now; updateScreen();
+    });
+  } catch {}
+}
+
+/* ---------- Finestre di servizio (si usano da fermi) ---------- */
+function modal(inner) { $('modalBox').innerHTML = inner; $('modal').classList.add('show'); }
+const closeModal = () => $('modal').classList.remove('show');
+function syncForm() {
+  modal(`<b>Sincronizzazione con JARVIS (futura)</b><span class="note" style="font-size:13px">Lasci vuoto finché non esiste un server. L'indirizzo deve iniziare con https://. Il token resta solo su questo telefono.</span>
+  <input type="url" id="mUrl" placeholder="https://…" value="${esc(cfg.syncUrl)}"><input type="password" id="mTok" placeholder="Token" value="${esc(cfg.syncToken)}" autocomplete="off">
+  <label><input type="checkbox" id="mOn" ${cfg.syncOn ? 'checked' : ''}> Abilita invio automatico</label>
+  <b>UUID BLE extra per la diagnostica</b><input type="text" id="mBle" placeholder="0xABCD oppure UUID completo" value="${esc(cfg.bleExtra)}">
+  <div class="btns"><button class="btn" data-act="saveSync">SALVA</button><button class="btn ghost" data-act="close">CHIUDI</button></div>`);
+}
+
+const ACTIONS = {
+  json: () => exportJSON(true), csvLaps: () => exportCSV('laps', true), csvSamples: () => exportCSV('samples', true), share,
+  import: () => $('file').click(), ble: scanBLE, close: closeModal, sync: syncForm,
+  saveSync: () => {
+    const url = $('mUrl').value.trim();
+    if (url && !/^https:\/\//i.test(url)) return say('Serve un indirizzo https.');
+    cfg.syncUrl = url; cfg.syncToken = $('mTok').value.trim(); cfg.syncOn = $('mOn').checked && !!url; cfg.bleExtra = $('mBle').value.trim();
+    saveCfg(); closeModal(); updateScreen();
+  },
+  voice: cycleVoice,
+  limit: () => { cfg.limit = cfg.limit >= 50 ? 10 : cfg.limit + 5; saveCfg(); updateScreen(); },
+  sim: () => Sim.set(!App.sim),
+  wake: () => { cfg.wake = !cfg.wake; saveCfg(); if (cfg.wake) requestWake(); else HW.wake?.release(); updateScreen(); },
+  alerts: () => { cfg.alerts = !cfg.alerts; saveCfg(); updateScreen(); }
+};
+document.addEventListener('click', e => {
+  if (!App.started) return;
+  const a = e.target.closest('[data-act]'), c = e.target.closest('[data-cmd]'), t = e.target.closest('[data-track]');
+  if (a && ACTIONS[a.dataset.act]) ACTIONS[a.dataset.act]();
+  else if (c) handle(c.dataset.cmd);
+  else if (t) { const tr = App.tracks.find(x => x.id === t.dataset.track); if (tr) selectTrack(tr); }
+  requestWake();
+});
+$('file').addEventListener('change', e => { const f = e.target.files[0]; if (f) f.text().then(importData); e.target.value = ''; });
+document.addEventListener('visibilitychange', () => {
+  if (!App.started) return;
+  if (document.hidden) { persistSession(); V.rec?.abort(); }
+  else { requestWake(); if (V.err !== 'denied') startRecognition(); }
+});
+addEventListener('pagehide', persistSession);
+addEventListener('online', () => { updateScreen(); queueSync(); });
+addEventListener('offline', updateScreen);
+
+/* ---------- Avvio ---------- */
+async function loadData() {
+  await DB.open();
+  try {
+    App.tracks = await DB.all('tracks'); App.sessions = await DB.all('sessions');
+  } catch (e) { console.error(e); }
+  // sessioni rimaste aperte (app chiusa): vengono chiuse come "interrotte"
+  for (const s of App.sessions.filter(x => !x.endedAt)) {
+    delete s.live; s.status = 'interrupted'; s.endedAt = s.samples.length ? s.samples[s.samples.length - 1].t : s.startedAt;
+    s.events.push({ t: s.endedAt, type: 'interrupted' }); await DB.put('sessions', s);
+  }
+  App.lastSession = latestSession();
+  App.track = App.tracks.find(t => t.id === ls.get('trackId', null)) || null;
+  App.pending = ls.get('pending', null);
+}
+const ready = loadData();
+
+function boot() {
+  show('accensione');
+  const checks = $$('#bootChecks div'), t0 = Date.now(), DUR = 4200;
+  const status = k => ({
+    tts: TTS ? 'OK' : 'NO', gps: gpsAge() < 5000 ? 'OK' : GPS.error === 'permesso negato' ? 'NO' : '…', mic: V.rec ? 'OK' : 'NO',
+    audio: '??', db: DB.mode === 'memoria' ? 'NO' : 'OK'
+  })[k];
+  const iv = setInterval(() => {
+    const p = Math.min(100, Math.round((Date.now() - t0) / DUR * 100));
+    text('bootPct', p + '%'); $('bootBar').style.width = p + '%';
+    checks.forEach(c => { if (p >= +c.dataset.at) { const s = status(c.dataset.k); c.classList.toggle('done', s === 'OK'); c.querySelector('.st').textContent = s; } });
+    if (p < 100) return;
+    clearInterval(iv);
+    text('greetWord', greetWord()); show('online');
+    say(`${greetWord()}, signore. MARK è online e pronto.`);
+    setTimeout(() => {
+      if (App.screen !== 'online') return;
+      show('dashboard');
+      if (!SR) showVoice(null, 'Questo browser non riconosce la voce: usi Chrome su Android.');
+    }, 5000);
+  }, 60);
+}
+
+async function activate() {
+  if (App.started) return;
+  App.started = true;
+  $('start').classList.remove('show');
+  // tutto ciò che richiede il tocco va chiamato subito, prima di ogni attesa
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+  if (TTS) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; TTS.speak(u); }
+  startRecognition();
+  startGPS();
+  requestWake();
+  initBattery();
+  await ready;
+  setTimeout(watchAudio, 3000);
+  boot();
+}
+$('start').addEventListener('click', activate);
+
+setInterval(() => { if (App.started) { updateTimers(); watchdog(); guideTick(); } }, 90);
+setInterval(() => { if (App.started) { updateScreen(); if (GPS.watch == null && !App.sim && !GPS.error.includes('negato')) startGPS(); } }, 1000);
+setInterval(() => { if (App.started) queueSync(); }, 120000);
+
+/* offline: se accanto alla pagina c'è sw.js e si è in https, la tiene in cache */
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js')
+  .then(() => caches.open('mark-v1')).then(c => c.add(location.href)).catch(() => {});
+if (!window.isSecureContext) text('startNote', 'ATTENZIONE: aprire MARK da un indirizzo https, altrimenti microfono e GPS non funzionano.');
+
+})();
+</script>
+</body>
+</html>
